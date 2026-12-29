@@ -99,7 +99,7 @@ class Renderer {
 
     // Compact easy balancing challenge tracker
     if (state.collisions) {
-      state.collisions.drawOverlay(ctx, this.logicalWidth);
+      state.collisions.drawOverlay(ctx, this.logicalWidth, state.elapsedTime);
     }
 
     // Minimal canvas HUD

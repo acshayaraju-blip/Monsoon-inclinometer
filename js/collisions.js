@@ -260,14 +260,50 @@ class CollisionSystem {
   }
 
   /**
-   * Draw the compact challenge tracker pill & completion toast on canvas.
+   * Draw the compact challenge tracker pill, 3-step checkpoints,
+   * world-space visual indicator for the current step, and completion toast.
    */
-  drawOverlay(ctx, w) {
+  drawOverlay(ctx, w, time = 0) {
     const active = this.getActiveChallenge();
     const doneCount = this.getCompletedCount();
     const total = this.challenges.length;
 
     ctx.save();
+    // 1. In-world pulsing visual indicator guiding the player to the active step
+    if (active) {
+      const pulse = 0.55 + 0.45 * Math.sin(time * 4.5);
+      ctx.save();
+      ctx.strokeStyle = `rgba(245, 200, 91, ${pulse})`;
+      ctx.fillStyle = `rgba(245, 200, 91, ${0.75 + pulse * 0.25})`;
+      ctx.lineWidth = 2;
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.textAlign = "center";
+
+      if (active.id === "balance-3s") {
+        // Ring + hint arrow above the inclinometer dial
+        ctx.beginPath();
+        ctx.arc(480, 356, 52 + pulse * 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillText("▼ BALANCE HERE (Q / E)", 480, 294 - pulse * 3);
+      } else if (active.id === "reverse-belt") {
+        // Beacon above the 3-pip activation counter
+        ctx.beginPath();
+        ctx.roundRect(444, 400, 72, 22, 10);
+        ctx.stroke();
+        ctx.fillText("▲ PRESS F 3×", 480, 434 + pulse * 2);
+      } else if (active.id === "conveyor-load") {
+        // Target zone highlight on the Lower Conveyor
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.roundRect(352, 340, 256, 32, 6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillText("▼ LOWER CONVEYOR TARGET ▼", 480, 333 - pulse * 3);
+      }
+      ctx.restore();
+    }
+
+    // 2. Top-center goal pill
     const prefix = this.levelTitle ? `${this.levelTitle} · ` : "";
     const label = active
       ? `${prefix}${doneCount}/${total} — ${active.label}`
@@ -279,7 +315,7 @@ class CollisionSystem {
     const px = w / 2 - pillW / 2;
     const py = 42;
 
-    ctx.fillStyle = "rgba(12, 24, 28, 0.72)";
+    ctx.fillStyle = "rgba(12, 24, 28, 0.78)";
     ctx.beginPath();
     ctx.roundRect(px, py, pillW, 20, 10);
     ctx.fill();
@@ -291,12 +327,32 @@ class CollisionSystem {
     ctx.textAlign = "center";
     ctx.fillText(label, w / 2, py + 13.5);
 
+    // 3. Visual checkpoint dots beneath the goal pill
+    const dotGap = 22;
+    const dotY = py + 31;
+    ctx.strokeStyle = "rgba(140, 168, 174, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - dotGap, dotY);
+    ctx.lineTo(w / 2 + dotGap, dotY);
+    ctx.stroke();
+
+    for (let i = 0; i < total; i += 1) {
+      const ch = this.challenges[i];
+      const dx = w / 2 + (i - 1) * dotGap;
+      const isCurrent = active && active.id === ch.id;
+      ctx.fillStyle = ch.done ? "#7ee787" : isCurrent ? "#f5c85b" : "rgba(140, 168, 174, 0.45)";
+      ctx.beginPath();
+      ctx.arc(dx, dotY, isCurrent ? 5 : 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     if (this.toastTimer > 0 && this.toastText) {
       const alpha = Math.min(1, this.toastTimer / 0.5);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = "#7ee787";
       ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-      ctx.fillText(this.toastText, w / 2, py + 38);
+      ctx.fillText(this.toastText, w / 2, dotY + 20);
     }
 
     ctx.restore();
