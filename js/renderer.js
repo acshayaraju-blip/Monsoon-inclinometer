@@ -97,6 +97,11 @@ class Renderer {
       this.drawHitboxes(state);
     }
 
+    // Compact easy balancing challenge tracker
+    if (state.collisions) {
+      state.collisions.drawOverlay(ctx, this.logicalWidth);
+    }
+
     // Minimal canvas HUD
     this.drawCanvasHUD(state);
 
@@ -336,6 +341,18 @@ class Renderer {
       ctx.moveTo(r.x1, r.y1);
       ctx.lineTo(r.x2, r.y2);
       ctx.stroke();
+    }
+
+    // Terrace load hitboxes
+    if (state.loadManager) {
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "#f5c85b";
+      const loads = state.loadManager.loads;
+      for (let i = 0; i < loads.length; i += 1) {
+        const lb = state.loadManager.getLoadBounds(loads[i]);
+        ctx.strokeRect(lb.x + 0.5, lb.y + 0.5, lb.width, lb.height);
+      }
     }
 
     // Player hitbox

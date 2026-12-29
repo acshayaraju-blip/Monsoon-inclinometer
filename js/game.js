@@ -50,6 +50,7 @@ class Game {
       inclinometer: new Inclinometer(this.config),
       loadManager: new LoadManager(this.config),
       waterSystem: new WaterSystem(this.config),
+      collisions: new CollisionSystem(this.config),
       player: new Player(this.config),
       colliders: this.config.COLLIDERS,
       rainDrops: this.createRainDrops(this.config.WORLD.RAIN_DROP_COUNT),
@@ -397,6 +398,7 @@ class Game {
     this.state.player.update(dt, this.input, this.state.colliders);
     this.state.inclinometer.update(dt, this.input, this.state.player);
     this.state.loadManager.update(dt, this.state.inclinometer.angle, this.state.player, this.state.conveyorSystem);
+    this.state.collisions.update(dt, this.state);
     this.state.waterSystem.update(dt, this.state.inclinometer, this.state.player);
     this.updateClouds(dt);
     this.updateRipples(dt);

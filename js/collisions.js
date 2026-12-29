@@ -1,0 +1,303 @@
+/**
+ * Unified collision detection and easy balancing challenges.
+ * Resolves exact AABB interactions between:
+ *   1. Player <-> Conveyor belts (physical belt carry drift)
+ *   2. Player <-> Terrace loads (separation + realistic push momentum)
+ *   3. Load   <-> Load (overlap resolution + gentle elastic bounce)
+ *   4. Load   <-> Solid deck crates/boundaries
+ */
+class CollisionSystem {
+  constructor(config) {
+    this.config = config;
+    this.reset();
+  }
+
+  reset() {
+    this.stats = {
+      playerLoadContacts: 0,
+      loadLoadContacts: 0,
+      loadCrateContacts: 0,
+      playerOnConveyor: false,
+    };
+
+    // Three gentle beginner-friendly balancing challenges
+    this.challenges = [
+      { id: "balance-3s", label: "Balance sluice for 3s", done: false },
+      { id: "reverse-belt", label: "Activate 3× to reverse belts", done: false },
+      { id: "conveyor-load", label: "Move a load onto a conveyor", done: false },
+    ];
+    this.toastText = "";
+    this.toastTimer = 0;
+  }
+
+  static intersects(a, b) {
+    return (
+      a.x < b.x + b.width &&
+      a.x + a.width > b.x &&
+      a.y < b.y + b.height &&
+      a.y + a.height > b.y
+    );
+  }
+
+  getCompletedCount() {
+    let n = 0;
+    for (let i = 0; i < this.challenges.length; i += 1) {
+      if (this.challenges[i].done) {
+        n += 1;
+      }
+    }
+    return n;
+  }
+
+  getActiveChallenge() {
+    for (let i = 0; i < this.challenges.length; i += 1) {
+      if (!this.challenges[i].done) {
+        return this.challenges[i];
+      }
+    }
+    return null;
+  }
+
+  completeChallenge(id) {
+    const ch = this.challenges.find((c) => c.id === id);
+    if (!ch || ch.done) {
+      return;
+    }
+    ch.done = true;
+    this.toastText = `✓ ${ch.label}`;
+    this.toastTimer = 2.6;
+  }
+
+  /**
+   * Run all accurate collision passes and update easy challenge checkpoints.
+   */
+  update(dt, state) {
+    if (this.toastTimer > 0) {
+      this.toastTimer = Math.max(0, this.toastTimer - dt);
+    }
+
+    const { player, loadManager, conveyorSystem, colliders, inclinometer, waterSystem } = state;
+
+    if (player && conveyorSystem) {
+      this.resolvePlayerConveyor(dt, player, conveyorSystem);
+    }
+
+    if (loadManager && colliders) {
+      this.resolveLoadCrates(loadManager, colliders);
+    }
+
+    if (loadManager) {
+      this.resolveLoadLoad(loadManager);
+    }
+
+    if (player && loadManager) {
+      this.resolvePlayerLoads(player, loadManager);
+    }
+
+    this.updateChallenges(inclinometer, conveyorSystem, loadManager, waterSystem);
+  }
+
+  /**
+   * Apply physical belt drift when the player stands on a running conveyor belt.
+   */
+  resolvePlayerConveyor(dt, player, conveyorSystem) {
+    this.stats.playerOnConveyor = false;
+    if (player.surfaceType !== "platform" || !player.currentSurface) {
+      return;
+    }
+
+    const surf = player.currentSurface;
+    if (surf.kind !== "conveyor") {
+      return;
+    }
+
+    this.stats.playerOnConveyor = true;
+    const beltVel = conveyorSystem.getBeltVelocityAt(surf.id);
+    if (beltVel !== 0) {
+      // Carry the player gently with the belt while allowing them to walk against it
+      player.x += beltVel * 0.55 * dt;
+      player.x = Math.max(surf.x1 - player.width * 0.25, Math.min(surf.x2 - player.width * 0.75, player.x));
+    }
+  }
+
+  /**
+   * Exact AABB collisions between the player and terrace loads.
+   */
+  resolvePlayerLoads(player, loadManager) {
+    const pBox = player.getBounds();
+    const loads = loadManager.loads;
+
+    for (let i = 0; i < loads.length; i += 1) {
+      const load = loads[i];
+      if (load.mode === "falling") {
+        continue;
+      }
+
+      const lBox = loadManager.getLoadBounds(load);
+      if (!CollisionSystem.intersects(pBox, lBox)) {
+        continue;
+      }
+
+      const pCx = pBox.x + pBox.width * 0.5;
+      const lCx = lBox.x + lBox.width * 0.5;
+      const overlapX = (pBox.width + lBox.width) * 0.5 - Math.abs(pCx - lCx);
+
+      if (overlapX <= 0) {
+        continue;
+      }
+
+      const pushDir = pCx <= lCx ? 1 : -1;
+      // Separate load cleanly so characters and crates do not clip into each other
+      load.x += pushDir * overlapX * 0.75;
+      player.x -= pushDir * overlapX * 0.25;
+
+      // Transfer horizontal push momentum
+      const pushSpeed = Math.max(Math.abs(player.vx) * 0.85, 85);
+      if (Math.sign(player.vx) === pushDir || Math.abs(load.vx) < 20) {
+        load.vx = pushDir * Math.min(this.config.TERRACE_LOADS.MAX_SPEED, pushSpeed);
+      }
+
+      this.stats.playerLoadContacts += 1;
+    }
+  }
+
+  /**
+   * Resolve load-to-load overlaps with gentle elastic momentum exchange.
+   */
+  resolveLoadLoad(loadManager) {
+    const loads = loadManager.loads;
+    const restitution = 0.35;
+
+    for (let i = 0; i < loads.length; i += 1) {
+      const a = loads[i];
+      if (a.mode === "falling") {
+        continue;
+      }
+      const boxA = loadManager.getLoadBounds(a);
+
+      for (let j = i + 1; j < loads.length; j += 1) {
+        const b = loads[j];
+        if (b.mode === "falling") {
+          continue;
+        }
+        const boxB = loadManager.getLoadBounds(b);
+
+        if (!CollisionSystem.intersects(boxA, boxB)) {
+          continue;
+        }
+
+        const dir = a.x <= b.x ? 1 : -1;
+        const overlapX = (boxA.width + boxB.width) * 0.5 - Math.abs(a.x - b.x);
+        if (overlapX <= 0) {
+          continue;
+        }
+
+        // Symmetric separation
+        a.x -= dir * overlapX * 0.5;
+        b.x += dir * overlapX * 0.5;
+
+        // Relative velocity along X
+        const relVx = b.vx - a.vx;
+        if (relVx * dir < 0) {
+          const impulse = (-(1 + restitution) * relVx) * 0.5;
+          a.vx -= impulse;
+          b.vx += impulse;
+        }
+
+        this.stats.loadLoadContacts += 1;
+      }
+    }
+  }
+
+  /**
+   * Resolve loads on the Main Deck against solid wooden crate AABBs.
+   */
+  resolveLoadCrates(loadManager, colliders) {
+    const loads = loadManager.loads;
+
+    for (let i = 0; i < loads.length; i += 1) {
+      const load = loads[i];
+      if (load.mode !== "platform" || load.surfaceId !== "main-deck") {
+        continue;
+      }
+
+      const lBox = loadManager.getLoadBounds(load);
+      for (let j = 0; j < colliders.length; j += 1) {
+        const cBox = colliders[j];
+        if (!CollisionSystem.intersects(lBox, cBox)) {
+          continue;
+        }
+
+        if (load.x < cBox.x + cBox.width * 0.5) {
+          load.x = cBox.x - lBox.width * 0.5;
+          load.vx = -Math.abs(load.vx) * 0.35;
+        } else {
+          load.x = cBox.x + cBox.width + lBox.width * 0.5;
+          load.vx = Math.abs(load.vx) * 0.35;
+        }
+        this.stats.loadCrateContacts += 1;
+      }
+    }
+  }
+
+  updateChallenges(inclinometer, conveyorSystem, loadManager, waterSystem) {
+    if (inclinometer && inclinometer.balanceStreak >= 3.0) {
+      this.completeChallenge("balance-3s");
+    }
+
+    if (conveyorSystem && conveyorSystem.reverseCount >= 1) {
+      this.completeChallenge("reverse-belt");
+    }
+
+    if (loadManager && (!waterSystem || waterSystem.hazardHits < 3)) {
+      const onBelt = loadManager.loads.some(
+        (l) => l.mode === "platform" && (l.surfaceId === "belt-lower" || l.surfaceId === "belt-upper")
+      );
+      if (onBelt) {
+        this.completeChallenge("conveyor-load");
+      }
+    }
+  }
+
+  /**
+   * Draw the compact challenge tracker pill & completion toast on canvas.
+   */
+  drawOverlay(ctx, w) {
+    const active = this.getActiveChallenge();
+    const doneCount = this.getCompletedCount();
+    const total = this.challenges.length;
+
+    ctx.save();
+    const label = active
+      ? `GOAL ${doneCount}/${total}: ${active.label}`
+      : `ALL ${total}/${total} CHALLENGES COMPLETE!`;
+
+    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    const textW = ctx.measureText(label).width;
+    const pillW = textW + 22;
+    const px = w / 2 - pillW / 2;
+    const py = 42;
+
+    ctx.fillStyle = "rgba(12, 24, 28, 0.72)";
+    ctx.beginPath();
+    ctx.roundRect(px, py, pillW, 20, 10);
+    ctx.fill();
+    ctx.strokeStyle = active ? "rgba(111, 199, 216, 0.45)" : "rgba(126, 231, 135, 0.75)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = active ? "#e6f1f5" : "#7ee787";
+    ctx.textAlign = "center";
+    ctx.fillText(label, w / 2, py + 13.5);
+
+    if (this.toastTimer > 0 && this.toastText) {
+      const alpha = Math.min(1, this.toastTimer / 0.5);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "#7ee787";
+      ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillText(this.toastText, w / 2, py + 38);
+    }
+
+    ctx.restore();
+  }
+}

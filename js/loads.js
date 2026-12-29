@@ -69,6 +69,21 @@ class LoadManager {
   }
 
   /**
+   * Accurate world-space AABB matching the rendered depth-scaled load.
+   */
+  getLoadBounds(load) {
+    const scale = this.getDepthScale(load.y);
+    const w = load.width * scale;
+    const h = load.height * scale;
+    return {
+      x: load.x - w * 0.5,
+      y: load.y - h,
+      width: w,
+      height: h,
+    };
+  }
+
+  /**
    * Update all terrace loads using the live inclinometer tilt angle and player.
    */
   update(dt, tiltAngleRad, player, conveyorSystem = null) {
