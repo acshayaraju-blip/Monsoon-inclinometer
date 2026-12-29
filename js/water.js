@@ -211,6 +211,7 @@ class WaterSystem {
    * and overflow warning overlays.
    */
   draw(ctx) {
+    this.drawFlowingChannels(ctx);
     this.drawRunoffJet(ctx);
     this.drawRisingWater(ctx);
     this.drawSplashes(ctx);
@@ -242,6 +243,54 @@ class WaterSystem {
       ctx.fillText("⚠ HIGH WATER — CLIMB TERRACES!", this.w / 2, 28);
       ctx.restore();
     }
+  }
+
+  /**
+   * Animated flowing monsoon runoff channels spilling across the terrace tiers
+   * into the central sluice. Flow speed and brightness intensify with water level.
+   */
+  drawFlowingChannels(ctx) {
+    const flowSpeed = 48 + this.level * 120;
+    const alpha = 0.24 + this.level * 0.42;
+    const channels = [
+      { y: 244, x1: 68, x2: 394, dir: 1 },
+      { y: 244, x1: 892, x2: 566, dir: -1 },
+      { y: 300, x1: 38, x2: 374, dir: 1 },
+      { y: 300, x1: 922, x2: 586, dir: -1 },
+      { y: 360, x1: 38, x2: 346, dir: 1 },
+      { y: 360, x1: 922, x2: 614, dir: -1 },
+    ];
+
+    ctx.save();
+    for (let i = 0; i < channels.length; i += 1) {
+      const ch = channels[i];
+      const left = Math.min(ch.x1, ch.x2);
+      const right = Math.max(ch.x1, ch.x2);
+      const width = right - left;
+
+      // Wet runoff trough film along terrace lip
+      ctx.fillStyle = `rgba(58, 152, 168, ${alpha * 0.65})`;
+      ctx.fillRect(left, ch.y - 2, width, 4 + this.level * 2);
+
+      // Animated current streaks moving toward the central sluice channel
+      ctx.strokeStyle = `rgba(218, 245, 248, ${alpha})`;
+      ctx.lineWidth = 1.4;
+      ctx.lineCap = "round";
+      const segSpacing = 44;
+      const shift = (this.time * flowSpeed * ch.dir) % segSpacing;
+
+      for (let x = left - segSpacing; x < right + segSpacing; x += segSpacing) {
+        const sx = x + ((shift + segSpacing) % segSpacing);
+        if (sx < left || sx + 14 > right) {
+          continue;
+        }
+        ctx.beginPath();
+        ctx.moveTo(sx, ch.y);
+        ctx.lineTo(sx + 14, ch.y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   drawRunoffJet(ctx) {
