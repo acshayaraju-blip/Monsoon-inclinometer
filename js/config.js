@@ -159,6 +159,22 @@ const GameConfig = Object.freeze({
     RECOVERY_SEC: 1.8,       // seconds before a tipped load respawns on beam
   }),
 
+  TERRACE_LOADS: Object.freeze({
+    TILT_GRAVITY: 260,       // px/s^2 acceleration along terraces from inclinometer tilt
+    RAMP_GRAVITY: 320,       // px/s^2 gravity acceleration down switchback ramps
+    FALL_GRAVITY: 560,       // px/s^2 free-fall gravity when off a platform
+    STATIC_ANGLE_DEG: 3.0,   // gentle hold when inclinometer is nearly level
+    PUSH_IMPULSE: 145,       // horizontal speed imparted when player pushes a load
+    MAX_SPEED: 230,
+    INITIAL: Object.freeze([
+      Object.freeze({ kind: "drum", platformId: "left-t3", x: 240 }),
+      Object.freeze({ kind: "crate", platformId: "right-t3", x: 710 }),
+      Object.freeze({ kind: "sack", platformId: "sluice-bridge", x: 480 }),
+      Object.freeze({ kind: "crate", platformId: "left-t1", x: 220 }),
+      Object.freeze({ kind: "drum", platformId: "right-t1", x: 740 }),
+    ]),
+  }),
+
   /**
    * Walkable horizontal terrace platforms & bridges.
    * Ordered bottom-to-top; every surface has safe left/right bounds so the

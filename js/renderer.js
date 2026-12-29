@@ -71,6 +71,11 @@ class Renderer {
     // Solid wooden crates & boundary stops sitting on the deck
     this.drawColliders(state.colliders);
 
+    // Movable terrace loads (drums, crates, paddy sacks)
+    if (state.loadManager) {
+      state.loadManager.draw(ctx);
+    }
+
     // Player character walking on the wooden platform
     if (state.player) {
       state.player.draw(ctx);
@@ -359,8 +364,9 @@ class Renderer {
         78
       );
       ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
+      const drops = state.loadManager ? state.loadManager.droppedCount : 0;
       ctx.fillText(
-        `BALANCE: ${inc.balanceStreak.toFixed(1)}s  BEST: ${inc.bestStreak.toFixed(1)}s  TIPS: ${inc.tipsCount}`,
+        `BALANCE: ${inc.balanceStreak.toFixed(1)}s  BEST: ${inc.bestStreak.toFixed(1)}s  TIPS: ${inc.tipsCount + drops}`,
         18,
         96
       );
