@@ -1,20 +1,26 @@
 /**
- * Terrace sluice inclinometer, rotating balance beam, and movable plumb-bob
- * counterweight system.
+ * Terrace sluice inclinometer, rotating balance beam, movable plumb-bob
+ * counterweights, and sliding load-balancing mechanism.
+ *
+ * Controls:
+ *   - Q / E (hold Shift for fine precision) : adjust beam torque/angle
+ *   - Mouse drag on beam/dial or Wheel      : adjust beam angle directly
+ *   - 1 / 2 + J / L or drag brass bobs      : slide plumb-bob counterweights
  *
  * Physics:
- *   - Moving either plumb bob along the beam changes its lever arm r:
+ *   - Moving either plumb bob changes its lever arm torque:
  *       torque_bob = (r_right - r_left) * TORQUE_FACTOR * cos(theta)
- *   - Each plumb bob swings as a damped gravity pendulum reacting to the
- *     beam's angular acceleration.
- *   - Direct tilt input (Q / E) and subtle player weight torque on the
- *     Main Deck / Sluice Bridge also act on the balance beam.
+ *   - The paddy water-crate load slides along the tilted beam under gravity
+ *     and imparts real tipping torque back onto the beam:
+ *       torque_load = (load.x / MAX_OFFSET) * LOAD.TORQUE_FACTOR
+ *   - If the load slides beyond MAX_OFFSET, it tumbles off and recovers.
  */
 class Inclinometer {
   constructor(config) {
     this.config = config;
     this.cfg = config.INCLINOMETER;
     this.bobCfg = config.PLUMB_BOB;
+    this.loadCfg = config.LOAD;
     this.deckY = config.WORLD.PLATFORM_Y;
     this.maxAngleRad = (this.cfg.MAX_ANGLE_DEG * Math.PI) / 180;
     this.reset();
@@ -27,6 +33,7 @@ class Inclinometer {
     this.inputTorque = 0;
     this.playerTorque = 0;
     this.bobTorque = 0;
+    this.loadTorque = 0;
     this.flowBias = 0;        // -1 (west heavy) .. +1 (east heavy)
     this.status = "BALANCED"; // "BALANCED" | "TILTING" | "CRITICAL"
 
@@ -38,6 +45,29 @@ class Inclinometer {
     ];
     this.selectedBobIndex = 0; // 0 = west, 1 = east
     this.draggingBobIndex = -1;
+    this.draggingBeam = false;
+    this.beamDragTargetAngle = 0;
+
+    // Sliding load crate balanced on the beam rail
+    this.resetLoad();
+    this.balanceStreak = 0;
+    this.bestStreak = 0;
+    this.tipsCount = 0;
+  }
+
+  resetLoad() {
+    this.load = {
+      offset: 0,       // px along beam from pivot
+      vel: 0,          // px/s along beam
+      tipped: false,
+      wx: this.cfg.PIVOT_X,
+      wy: this.cfg.PIVOT_Y - 10,
+      wvx: 0,
+      wvy: 0,
+      rot: 0,
+      rotVel: 0,
+      recoverTimer: 0,
+    };
   }
 
   getAngleDegrees() {
@@ -46,6 +76,15 @@ class Inclinometer {
 
   getNormalizedTilt() {
     return Math.max(-1, Math.min(1, this.angle / this.maxAngleRad));
+  }
+
+  clampAngle(rad) {
+    return Math.max(-this.maxAngleRad, Math.min(this.maxAngleRad, rad));
+  }
+
+  nudgeAngle(deltaRad) {
+    this.angle = this.clampAngle(this.angle + deltaRad);
+    this.angularVelocity *= 0.4;
   }
 
   selectBob(index) {
@@ -59,7 +98,7 @@ class Inclinometer {
   }
 
   /**
-   * Compute the world-space anchor (collar on beam) and bob center for hit testing.
+   * Compute world-space anchor (collar on beam) and bob center for hit testing.
    */
   getBobWorldCoords(index) {
     const bob = this.bobs[index];
@@ -78,13 +117,47 @@ class Inclinometer {
     const radius = this.bobCfg.GRAB_RADIUS;
     for (let i = 0; i < this.bobs.length; i += 1) {
       const { anchorX, anchorY, bobX, bobY } = this.getBobWorldCoords(i);
-      const distBob = Math.hypot(wx - bobX, wy - bobY);
-      const distAnchor = Math.hypot(wx - anchorX, wy - anchorY);
-      if (distBob <= radius || distAnchor <= radius * 0.8) {
+      if (Math.hypot(wx - bobX, wy - bobY) <= radius || Math.hypot(wx - anchorX, wy - anchorY) <= radius * 0.8) {
         return i;
       }
     }
     return -1;
+  }
+
+  /**
+   * Hit-test the rotating balance beam or outer dial rim for direct angle drag.
+   */
+  hitTestBeam(wx, wy) {
+    const dx = wx - this.cfg.PIVOT_X;
+    const dy = wy - this.cfg.PIVOT_Y;
+    const dist = Math.hypot(dx, dy);
+
+    // Dial ring grab area
+    if (dist <= this.cfg.DIAL_RADIUS + 8 && dist >= 10) {
+      return true;
+    }
+
+    // Distance to the rotated beam line segment
+    const cosA = Math.cos(-this.angle);
+    const sinA = Math.sin(-this.angle);
+    const localX = dx * cosA - dy * sinA;
+    const localY = dx * sinA + dy * cosA;
+    return Math.abs(localX) <= this.cfg.ARM_LENGTH + 10 && Math.abs(localY) <= 18;
+  }
+
+  /**
+   * Compute target beam angle directly from pointer position relative to pivot.
+   */
+  setAngleFromPointer(wx, wy) {
+    const dx = wx - this.cfg.PIVOT_X;
+    const dy = wy - this.cfg.PIVOT_Y;
+    if (Math.hypot(dx, dy) < 12) {
+      return;
+    }
+
+    // Measure angle along the horizontal axis (flip left side so dragging either arm feels natural)
+    const rawAngle = dx >= 0 ? Math.atan2(dy, dx) : Math.atan2(-dy, -dx);
+    this.beamDragTargetAngle = this.clampAngle(rawAngle);
   }
 
   /**
@@ -101,12 +174,12 @@ class Inclinometer {
     const signedOffset = (projAlongBeam / this.cfg.ARM_LENGTH) * bob.side;
     const prevOffset = bob.offset;
     bob.offset = this.clampOffset(signedOffset);
-    // Give a gentle physical swing kick when sliding a bob quickly
     bob.swingVel += (prevOffset - bob.offset) * bob.side * 6.5;
   }
 
   /**
-   * Step plumb-bob sliding, rotational balance physics, and pendulum swing.
+   * Step plumb-bob sliding, rotational balance physics, sliding load crate,
+   * and pendulum swing animations.
    */
   update(dt, input, player) {
     // 1. Keyboard sliding for the currently selected plumb bob (J = left, L = right)
@@ -121,9 +194,10 @@ class Inclinometer {
       }
     }
 
-    // 2. Direct tilt input (Q / E)
+    // 2. Direct tilt input (Q / E, Shift for fine precision)
     const tiltInput = (input.tiltRight ? 1 : 0) - (input.tiltLeft ? 1 : 0);
-    this.inputTorque = tiltInput * this.cfg.INPUT_TORQUE;
+    const fineMult = input.fineTilt ? this.loadCfg.FINE_TILT_SCALE : 1.0;
+    this.inputTorque = tiltInput * this.cfg.INPUT_TORQUE * fineMult;
 
     // 3. Lever-arm torque from the two movable plumb bobs
     const westBob = this.bobs[0];
@@ -133,26 +207,39 @@ class Inclinometer {
       this.bobCfg.TORQUE_FACTOR *
       Math.cos(this.angle);
 
-    // 4. Subtle mechanical weight coupling from player position on deck/bridge
+    // 4. Tipping torque from the sliding paddy load crate
+    this.loadTorque = this.load.tipped
+      ? 0
+      : (this.load.offset / this.loadCfg.MAX_OFFSET) * this.loadCfg.TORQUE_FACTOR;
+
+    // 5. Subtle mechanical weight coupling from player position on deck/bridge
     this.playerTorque = 0;
     if (player && player.surfaceType === "platform") {
       const sid = player.currentSurface ? player.currentSurface.id : "";
       if (sid === "main-deck" || sid === "sluice-bridge") {
         const offset = (player.getCenterX() - this.cfg.PIVOT_X) / 220;
-        const clampedOffset = Math.max(-1, Math.min(1, offset));
-        this.playerTorque = clampedOffset * this.cfg.PLAYER_WEIGHT_TORQUE;
+        this.playerTorque = Math.max(-1, Math.min(1, offset)) * this.cfg.PLAYER_WEIGHT_TORQUE;
       }
     }
 
-    // 5. Rotational spring + damping integration
-    const restoring = -this.cfg.RESTORING_K * this.angle;
-    const damping = -this.cfg.DAMPING * this.angularVelocity;
-    const angularAccel =
-      this.inputTorque + this.bobTorque + this.playerTorque + restoring + damping;
-
+    // 6. Rotational spring + damping (or responsive tracking while mouse-dragging beam)
     this.prevAngularVelocity = this.angularVelocity;
-    this.angularVelocity += angularAccel * dt;
-    this.angle += this.angularVelocity * dt;
+    if (this.draggingBeam) {
+      const error = this.beamDragTargetAngle - this.angle;
+      const stiffness = 24.0;
+      const dragDamp = 8.5;
+      const accel = error * stiffness - this.angularVelocity * dragDamp;
+      this.angularVelocity += accel * dt;
+      this.angle += this.angularVelocity * dt;
+    } else {
+      const restoring = -this.cfg.RESTORING_K * this.angle;
+      const damping = -this.cfg.DAMPING * this.angularVelocity;
+      const angularAccel =
+        this.inputTorque + this.bobTorque + this.loadTorque + this.playerTorque + restoring + damping;
+
+      this.angularVelocity += angularAccel * dt;
+      this.angle += this.angularVelocity * dt;
+    }
 
     // Limit stops at +/- MAX_ANGLE_DEG
     if (this.angle > this.maxAngleRad) {
@@ -167,7 +254,10 @@ class Inclinometer {
       }
     }
 
-    // 6. Pendulum swing physics for each suspended brass plumb bob
+    // 7. Update sliding load crate on top of the balance beam
+    this.updateLoad(dt);
+
+    // 8. Pendulum swing physics for each suspended brass plumb bob
     const beamAccel = dt > 0 ? (this.angularVelocity - this.prevAngularVelocity) / dt : 0;
     for (let i = 0; i < this.bobs.length; i += 1) {
       const bob = this.bobs[i];
@@ -182,12 +272,72 @@ class Inclinometer {
     this.flowBias = this.getNormalizedTilt();
 
     const absDeg = Math.abs(this.getAngleDegrees());
-    if (absDeg <= this.cfg.SAFE_DEG) {
+    if (this.load.tipped) {
+      this.status = "TIPPED";
+    } else if (absDeg <= this.cfg.SAFE_DEG) {
       this.status = "BALANCED";
     } else if (absDeg <= this.cfg.WARNING_DEG) {
       this.status = "TILTING";
     } else {
       this.status = "CRITICAL";
+    }
+
+    // Track continuous safe balance streak while load stays on the beam
+    if (!this.load.tipped && absDeg <= this.cfg.SAFE_DEG) {
+      this.balanceStreak += dt;
+      if (this.balanceStreak > this.bestStreak) {
+        this.bestStreak = this.balanceStreak;
+      }
+    } else if (this.load.tipped || absDeg > this.cfg.WARNING_DEG) {
+      this.balanceStreak = 0;
+    }
+  }
+
+  updateLoad(dt) {
+    const L = this.load;
+    const lc = this.loadCfg;
+
+    if (L.tipped) {
+      // Falling/tumbling load crate physics
+      L.wvy += 540 * dt;
+      L.wx += L.wvx * dt;
+      L.wy += L.wvy * dt;
+      L.rot += L.rotVel * dt;
+      L.recoverTimer -= dt;
+      if (L.recoverTimer <= 0) {
+        this.resetLoad();
+      }
+      return;
+    }
+
+    const degAbs = Math.abs(this.getAngleDegrees());
+    if (degAbs <= lc.STATIC_ANGLE_DEG && Math.abs(L.vel) < 12) {
+      // Gentle static hold so small angles feel controllable
+      L.vel *= Math.max(0, 1 - 10 * dt);
+    } else {
+      const slopeAccel = lc.GRAVITY * Math.sin(this.angle);
+      const friction = -lc.FRICTION * L.vel;
+      L.vel += (slopeAccel + friction) * dt;
+    }
+
+    L.offset += L.vel * dt;
+
+    // Check if load slides past the end of the balance beam -> tip off!
+    if (Math.abs(L.offset) > lc.MAX_OFFSET) {
+      const side = Math.sign(L.offset);
+      const cosA = Math.cos(this.angle);
+      const sinA = Math.sin(this.angle);
+      const r = L.offset;
+      L.tipped = true;
+      L.wx = this.cfg.PIVOT_X + r * cosA;
+      L.wy = this.cfg.PIVOT_Y + r * sinA - lc.HEIGHT * 0.5;
+      L.wvx = side * Math.max(60, Math.abs(L.vel)) * cosA;
+      L.wvy = -65 + Math.abs(L.vel) * sinA * 0.4;
+      L.rot = this.angle;
+      L.rotVel = side * 4.2;
+      L.recoverTimer = lc.RECOVERY_SEC;
+      this.tipsCount += 1;
+      this.balanceStreak = 0;
     }
   }
 
@@ -202,8 +352,8 @@ class Inclinometer {
   }
 
   /**
-   * Draw the timber pedestal, calibrated rotating balance beam, movable
-   * brass plumb bobs with sliding collars, and central inclinometer dial.
+   * Draw the timber pedestal, calibrated rotating balance beam, sliding paddy
+   * load crate, movable brass plumb bobs, and central inclinometer dial.
    */
   draw(ctx) {
     const c = this.config.COLORS;
@@ -223,7 +373,7 @@ class Inclinometer {
     ctx.fillStyle = c.IRON;
     ctx.fillRect(cx - 22, this.deckY - 6, 44, 7);
 
-    // 2. Rotating Balance Beam & Scale Notches
+    // 2. Rotating Balance Beam, Sliding Load & Plumb Bobs
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(this.angle);
@@ -235,14 +385,18 @@ class Inclinometer {
     ctx.fill();
 
     // Timber-and-brass main balance crossbeam
-    ctx.fillStyle = c.WOOD_DARK;
+    ctx.fillStyle = this.draggingBeam ? "#6a4c32" : c.WOOD_DARK;
     ctx.beginPath();
     ctx.roundRect(-armLen, -7, armLen * 2, 14, 4);
     ctx.fill();
-    ctx.fillStyle = c.WOOD_LIGHT;
+    ctx.fillStyle = this.draggingBeam ? "#b3875b" : c.WOOD_LIGHT;
     ctx.beginPath();
     ctx.roundRect(-armLen + 2, -5, armLen * 2 - 4, 5, 2);
     ctx.fill();
+
+    // Subtle safe-zone rails on top of beam for the sliding load
+    ctx.fillStyle = "rgba(126, 231, 135, 0.28)";
+    ctx.fillRect(-16, -9, 32, 3);
 
     // Calibration notches along both arms
     ctx.strokeStyle = "rgba(25, 18, 12, 0.55)";
@@ -262,12 +416,26 @@ class Inclinometer {
     ctx.fillRect(-armLen, -7, 8, 14);
     ctx.fillRect(armLen - 8, -7, 8, 14);
 
+    // Sliding load crate sitting on top of the beam (if not tipped)
+    if (!this.load.tipped) {
+      this.drawLoadCrate(ctx, this.load.offset, -7);
+    }
+
     // Draw both movable sliding collars & brass plumb bobs
     for (let i = 0; i < this.bobs.length; i += 1) {
       this.drawPlumbBob(ctx, this.bobs[i], i === this.selectedBobIndex, i === this.draggingBobIndex);
     }
 
     ctx.restore();
+
+    // Draw tipped/falling load crate in world coordinates
+    if (this.load.tipped) {
+      ctx.save();
+      ctx.translate(this.load.wx, this.load.wy);
+      ctx.rotate(this.load.rot);
+      this.drawLoadCrate(ctx, 0, this.loadCfg.HEIGHT * 0.5);
+      ctx.restore();
+    }
 
     // 3. Central Inclinometer Dial Housing
     ctx.save();
@@ -390,10 +558,48 @@ class Inclinometer {
   }
 
   /**
-   * Draw an individual sliding collar + hanging pointed brass plumb bob.
-   * Called in the rotated beam coordinate frame, so the chain counter-rotates
-   * by (-this.angle + bob.swingAngle) to hang vertically under gravity.
+   * Draw the rustic weighted paddy water-crate sliding on the beam top rail.
    */
+  drawLoadCrate(ctx, x, bottomY) {
+    const hw = this.loadCfg.HALF_WIDTH;
+    const h = this.loadCfg.HEIGHT;
+    const dangerRatio = Math.min(1, Math.abs(this.load.offset) / this.loadCfg.MAX_OFFSET);
+
+    ctx.save();
+    ctx.translate(x, bottomY);
+
+    // Subtle warning rim when approaching beam edge
+    if (!this.load.tipped && dangerRatio > 0.65) {
+      ctx.strokeStyle = `rgba(240, 113, 113, ${(dangerRatio - 0.55) * 1.8})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-hw - 2, -h - 2, hw * 2 + 4, h + 4);
+    }
+
+    // Crate body
+    ctx.fillStyle = "#593b22";
+    ctx.fillRect(-hw, -h, hw * 2, h);
+    ctx.fillStyle = "#8a603a";
+    ctx.fillRect(-hw + 2, -h + 2, hw * 2 - 4, h - 4);
+
+    // Cross slats
+    ctx.strokeStyle = "#4d321c";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-hw + 3, -h + 3);
+    ctx.lineTo(hw - 3, -3);
+    ctx.moveTo(hw - 3, -h + 3);
+    ctx.lineTo(-hw + 3, -3);
+    ctx.stroke();
+
+    // Small blue water-jar rim peeking from top of load crate
+    ctx.fillStyle = "#3a8fa3";
+    ctx.beginPath();
+    ctx.roundRect(-hw + 5, -h - 4, hw * 2 - 10, 5, 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   drawPlumbBob(ctx, bob, isSelected, isDragging) {
     const x = bob.side * bob.offset * this.cfg.ARM_LENGTH;
     const chainLen = this.bobCfg.CHAIN_LENGTH;
@@ -413,7 +619,6 @@ class Inclinometer {
     // Counter-rotate so the plumb line & weighted cone hang vertically
     ctx.rotate(-this.angle + bob.swingAngle);
 
-    // Selection / drag halo ring
     if (isSelected || isDragging) {
       ctx.strokeStyle = isDragging ? "rgba(255, 232, 140, 0.95)" : "rgba(111, 199, 216, 0.72)";
       ctx.lineWidth = 1.8;
@@ -424,7 +629,6 @@ class Inclinometer {
       ctx.setLineDash([]);
     }
 
-    // Subtle vertical plumb line extending down
     ctx.strokeStyle = "#b8c7cc";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -432,7 +636,6 @@ class Inclinometer {
     ctx.lineTo(0, chainLen);
     ctx.stroke();
 
-    // Pointed conical brass plumb bob
     ctx.fillStyle = isDragging ? "#ffe07d" : isSelected ? "#f0b429" : "#b8903e";
     ctx.beginPath();
     ctx.moveTo(-7.5, chainLen);
@@ -443,7 +646,6 @@ class Inclinometer {
     ctx.closePath();
     ctx.fill();
 
-    // Specular edge highlight
     ctx.fillStyle = "rgba(255, 248, 214, 0.45)";
     ctx.beginPath();
     ctx.moveTo(-3.5, chainLen + 1);
@@ -464,7 +666,7 @@ class Inclinometer {
     ctx.stroke();
     ctx.restore();
 
-    // Draw upright bob label above collar in world orientation
+    // Upright bob label above collar
     ctx.save();
     ctx.translate(x, -16);
     ctx.rotate(-this.angle);

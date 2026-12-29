@@ -22,6 +22,7 @@ class Game {
       down: false,
       tiltLeft: false,
       tiltRight: false,
+      fineTilt: false,
       bobLeft: false,
       bobRight: false,
     };
@@ -36,6 +37,7 @@ class Game {
     this.boundPointerDown = this.handlePointerDown.bind(this);
     this.boundPointerMove = this.handlePointerMove.bind(this);
     this.boundPointerUp = this.handlePointerUp.bind(this);
+    this.boundWheel = this.handleWheel.bind(this);
   }
 
   createInitialState() {
@@ -60,10 +62,12 @@ class Game {
     this.input.down = false;
     this.input.tiltLeft = false;
     this.input.tiltRight = false;
+    this.input.fineTilt = false;
     this.input.bobLeft = false;
     this.input.bobRight = false;
     if (this.state && this.state.inclinometer) {
       this.state.inclinometer.draggingBobIndex = -1;
+      this.state.inclinometer.draggingBeam = false;
     }
   }
 
@@ -137,6 +141,7 @@ class Game {
     window.addEventListener("blur", this.boundBlur);
     const canvas = this.renderer.canvas;
     canvas.addEventListener("pointerdown", this.boundPointerDown);
+    canvas.addEventListener("wheel", this.boundWheel, { passive: false });
     window.addEventListener("pointermove", this.boundPointerMove);
     window.addEventListener("pointerup", this.boundPointerUp);
     this.syncStatusUI();
@@ -157,6 +162,7 @@ class Game {
     window.removeEventListener("blur", this.boundBlur);
     const canvas = this.renderer.canvas;
     canvas.removeEventListener("pointerdown", this.boundPointerDown);
+    canvas.removeEventListener("wheel", this.boundWheel);
     window.removeEventListener("pointermove", this.boundPointerMove);
     window.removeEventListener("pointerup", this.boundPointerUp);
   }
@@ -200,6 +206,8 @@ class Game {
     } else if (key === "e") {
       event.preventDefault();
       this.input.tiltRight = true;
+    } else if (key === "shift") {
+      this.input.fineTilt = true;
     } else if (key === "1") {
       this.state.inclinometer.selectBob(0);
     } else if (key === "2") {
@@ -235,6 +243,8 @@ class Game {
       this.input.tiltLeft = false;
     } else if (key === "e") {
       this.input.tiltRight = false;
+    } else if (key === "shift") {
+      this.input.fineTilt = false;
     } else if (key === "j") {
       this.input.bobLeft = false;
     } else if (key === "l") {
@@ -254,11 +264,22 @@ class Game {
 
   handlePointerDown(event) {
     const { x, y } = this.toLogicalCoords(event);
-    const hitIndex = this.state.inclinometer.hitTestBob(x, y);
+    const inc = this.state.inclinometer;
+
+    // Priority 1: grab either movable brass plumb bob
+    const hitIndex = inc.hitTestBob(x, y);
     if (hitIndex !== -1) {
-      this.state.inclinometer.selectBob(hitIndex);
-      this.state.inclinometer.draggingBobIndex = hitIndex;
-      this.state.inclinometer.setBobPositionFromWorld(hitIndex, x, y);
+      inc.selectBob(hitIndex);
+      inc.draggingBobIndex = hitIndex;
+      inc.setBobPositionFromWorld(hitIndex, x, y);
+      this.renderer.canvas.style.cursor = "grabbing";
+      return;
+    }
+
+    // Priority 2: grab the balance beam or dial ring to adjust angle directly
+    if (inc.hitTestBeam(x, y)) {
+      inc.draggingBeam = true;
+      inc.setAngleFromPointer(x, y);
       this.renderer.canvas.style.cursor = "grabbing";
     }
   }
@@ -270,15 +291,31 @@ class Game {
       inc.setBobPositionFromWorld(inc.draggingBobIndex, x, y);
       return;
     }
-    const hover = inc.hitTestBob(x, y);
-    this.renderer.canvas.style.cursor = hover !== -1 ? "grab" : "default";
+    if (inc.draggingBeam) {
+      inc.setAngleFromPointer(x, y);
+      return;
+    }
+    const hover = inc.hitTestBob(x, y) !== -1 || inc.hitTestBeam(x, y);
+    this.renderer.canvas.style.cursor = hover ? "grab" : "default";
   }
 
   handlePointerUp() {
-    if (this.state.inclinometer.draggingBobIndex !== -1) {
-      this.state.inclinometer.draggingBobIndex = -1;
+    const inc = this.state.inclinometer;
+    if (inc.draggingBobIndex !== -1 || inc.draggingBeam) {
+      inc.draggingBobIndex = -1;
+      inc.draggingBeam = false;
       this.renderer.canvas.style.cursor = "default";
     }
+  }
+
+  handleWheel(event) {
+    event.preventDefault();
+    if (this.state.status !== "running") {
+      return;
+    }
+    const dir = Math.sign(event.deltaY);
+    const scale = event.shiftKey ? this.config.LOAD.FINE_TILT_SCALE : 1;
+    this.state.inclinometer.nudgeAngle(dir * this.config.LOAD.WHEEL_STEP_RAD * scale);
   }
 
   syncStatusUI() {

@@ -350,12 +350,19 @@ class Renderer {
       ctx.fillText(`PATH: ${state.player.currentSurface.label}`, 18, 60);
     }
     if (state.inclinometer) {
-      const deg = state.inclinometer.getAngleDegrees();
-      ctx.fillStyle = state.inclinometer.getStatusColor();
+      const inc = state.inclinometer;
+      const deg = inc.getAngleDegrees();
+      ctx.fillStyle = inc.getStatusColor();
       ctx.fillText(
-        `SLUICE: ${deg >= 0 ? "+" : ""}${deg.toFixed(1)}° [${state.inclinometer.status}]`,
+        `SLUICE: ${deg >= 0 ? "+" : ""}${deg.toFixed(1)}° [${inc.status}]`,
         18,
         78
+      );
+      ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
+      ctx.fillText(
+        `BALANCE: ${inc.balanceStreak.toFixed(1)}s  BEST: ${inc.bestStreak.toFixed(1)}s  TIPS: ${inc.tipsCount}`,
+        18,
+        96
       );
     }
     if (state.debugGrid && state.player) {
@@ -363,7 +370,7 @@ class Renderer {
       ctx.fillText(
         `PLAYER: x=${Math.round(state.player.x)} y=${Math.round(state.player.groundY)} [${state.player.state}]`,
         18,
-        96
+        114
       );
       ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
     }

@@ -146,6 +146,19 @@ const GameConfig = Object.freeze({
     GRAB_RADIUS: 22,         // pointer hit radius for dragging a bob
   }),
 
+  LOAD: Object.freeze({
+    HALF_WIDTH: 14,
+    HEIGHT: 18,
+    MAX_OFFSET: 72,          // distance from pivot along beam before tipping off
+    GRAVITY: 210,            // px/s^2 slide acceleration scale along tilt
+    STATIC_ANGLE_DEG: 3.8,   // gentle static hold inside this angle when stopped
+    FRICTION: 2.6,           // dynamic viscous friction along beam surface
+    TORQUE_FACTOR: 1.85,     // load offset adds real tipping torque back onto beam
+    FINE_TILT_SCALE: 0.38,   // Shift+Q/E precision multiplier
+    WHEEL_STEP_RAD: 0.045,   // subtle mouse wheel angle adjustment per tick
+    RECOVERY_SEC: 1.8,       // seconds before a tipped load respawns on beam
+  }),
+
   /**
    * Walkable horizontal terrace platforms & bridges.
    * Ordered bottom-to-top; every surface has safe left/right bounds so the
