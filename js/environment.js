@@ -218,8 +218,8 @@ class EnvironmentRenderer {
     // Draw horizontal terrace ledges & central footbridge first
     for (let i = 0; i < platforms.length; i += 1) {
       const p = platforms[i];
-      if (p.kind === "deck") {
-        continue; // Rendered in drawForegroundPlatform()
+      if (p.kind === "deck" || p.kind === "conveyor") {
+        continue; // Rendered by foreground / ConveyorSystem
       }
       if (p.kind === "bridge") {
         this.drawSluiceBridge(ctx, p);

@@ -71,7 +71,7 @@ class LoadManager {
   /**
    * Update all terrace loads using the live inclinometer tilt angle and player.
    */
-  update(dt, tiltAngleRad, player) {
+  update(dt, tiltAngleRad, player, conveyorSystem = null) {
     this.lastTiltAngle = tiltAngleRad;
     const tiltDegAbs = Math.abs((tiltAngleRad * 180) / Math.PI);
 
@@ -82,20 +82,26 @@ class LoadManager {
       } else if (load.mode === "ramp") {
         this.updateOnRamp(load, dt, tiltAngleRad);
       } else {
-        this.updateOnPlatform(load, dt, tiltAngleRad, tiltDegAbs, player);
+        this.updateOnPlatform(load, dt, tiltAngleRad, tiltDegAbs, player, conveyorSystem);
       }
     }
   }
 
-  updateOnPlatform(load, dt, tiltAngleRad, tiltDegAbs, player) {
+  updateOnPlatform(load, dt, tiltAngleRad, tiltDegAbs, player, conveyorSystem) {
     const platform = this.platformMap.get(load.surfaceId);
     if (!platform) {
       load.mode = "falling";
       return;
     }
 
-    // Tilt acceleration from the inclinometer angle
-    if (tiltDegAbs <= this.cfg.STATIC_ANGLE_DEG && Math.abs(load.vx) < 12) {
+    // Conveyor belt transport velocity when riding on a motorized belt
+    const beltVel = conveyorSystem ? conveyorSystem.getBeltVelocityAt(platform.id) : 0;
+    if (platform.kind === "conveyor") {
+      // Blend load speed toward the belt's forward/backward speed + gentle tilt influence
+      const targetVx = beltVel + Math.sin(tiltAngleRad) * 45 * load.massFactor;
+      load.vx += (targetVx - load.vx) * Math.min(1, 8.5 * dt);
+    } else if (tiltDegAbs <= this.cfg.STATIC_ANGLE_DEG && Math.abs(load.vx) < 12) {
+      // Tilt acceleration from the inclinometer angle
       load.vx *= Math.max(0, 1 - 10 * dt);
     } else {
       const accel = this.cfg.TILT_GRAVITY * Math.sin(tiltAngleRad) * load.massFactor;

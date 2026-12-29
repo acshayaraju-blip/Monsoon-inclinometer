@@ -46,6 +46,7 @@ class Game {
       elapsedTime: 0,
       frameCount: 0,
       debugGrid: false,
+      conveyorSystem: new ConveyorSystem(this.config),
       inclinometer: new Inclinometer(this.config),
       loadManager: new LoadManager(this.config),
       player: new Player(this.config),
@@ -219,6 +220,12 @@ class Game {
     } else if (key === "l") {
       event.preventDefault();
       this.input.bobRight = true;
+    } else if (key === "z") {
+      this.state.conveyorSystem.setDirection(-1);
+    } else if (key === "x") {
+      this.state.conveyorSystem.setDirection(1);
+    } else if (key === "c") {
+      this.state.conveyorSystem.cycleDirection();
     } else if (key === " " || key === "p") {
       event.preventDefault();
       this.togglePause();
@@ -371,9 +378,10 @@ class Game {
     this.state.elapsedTime += dt;
     this.state.frameCount += 1;
 
+    this.state.conveyorSystem.update(dt);
     this.state.player.update(dt, this.input, this.state.colliders);
     this.state.inclinometer.update(dt, this.input, this.state.player);
-    this.state.loadManager.update(dt, this.state.inclinometer.angle, this.state.player);
+    this.state.loadManager.update(dt, this.state.inclinometer.angle, this.state.player, this.state.conveyorSystem);
     this.updateClouds(dt);
     this.updateRipples(dt);
     this.updateRain(dt);

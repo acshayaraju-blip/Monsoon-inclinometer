@@ -183,13 +183,24 @@ const GameConfig = Object.freeze({
   PLATFORMS: Object.freeze([
     Object.freeze({ id: "main-deck", label: "Main Deck", kind: "deck", x1: 26, x2: 934, y: 422 }),
     Object.freeze({ id: "left-t1", label: "West Terrace 1", kind: "terrace", x1: 36, x2: 348, y: 358 }),
+    Object.freeze({ id: "belt-lower", label: "Lower Conveyor", kind: "conveyor", x1: 348, x2: 612, y: 358 }),
     Object.freeze({ id: "right-t1", label: "East Terrace 1", kind: "terrace", x1: 612, x2: 924, y: 358 }),
     Object.freeze({ id: "left-t2", label: "West Terrace 2", kind: "terrace", x1: 36, x2: 376, y: 298 }),
     Object.freeze({ id: "sluice-bridge", label: "Sluice Bridge", kind: "bridge", x1: 376, x2: 584, y: 298 }),
     Object.freeze({ id: "right-t2", label: "East Terrace 2", kind: "terrace", x1: 584, x2: 924, y: 298 }),
     Object.freeze({ id: "left-t3", label: "West Terrace 3", kind: "terrace", x1: 66, x2: 396, y: 242 }),
+    Object.freeze({ id: "belt-upper", label: "Upper Conveyor", kind: "conveyor", x1: 396, x2: 564, y: 242 }),
     Object.freeze({ id: "right-t3", label: "East Terrace 3", kind: "terrace", x1: 564, x2: 894, y: 242 }),
   ]),
+
+  CONVEYORS: Object.freeze({
+    BELT_SPEED: 96,          // px/s horizontal transport speed
+    DEFAULT_DIRECTION: 1,    // 1 = FWD (right), -1 = REV (left), 0 = STOP
+    BELTS: Object.freeze([
+      Object.freeze({ id: "belt-lower", label: "Lower Belt", x1: 348, x2: 612, y: 358, height: 14 }),
+      Object.freeze({ id: "belt-upper", label: "Upper Belt", x1: 396, x2: 564, y: 242, height: 12 }),
+    ]),
+  }),
 
   /**
    * Steep switchback paths connecting adjacent terrace levels.

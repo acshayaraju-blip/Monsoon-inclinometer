@@ -52,6 +52,11 @@ class Renderer {
     // Rich hillside paddy sluice backdrop & water channels
     this.environment.drawBackgroundLayers(ctx, state);
 
+    // Animated motorized conveyor belts bridging terrace gaps
+    if (state.conveyorSystem) {
+      state.conveyorSystem.draw(ctx);
+    }
+
     // Optional debug alignment grid
     if (state.debugGrid) {
       this.drawDebugGrid();
@@ -371,12 +376,20 @@ class Renderer {
         96
       );
     }
+    if (state.conveyorSystem) {
+      ctx.fillStyle = state.conveyorSystem.getStatusColor();
+      ctx.fillText(
+        `BELT: ${state.conveyorSystem.getDirectionLabel()}`,
+        18,
+        114
+      );
+    }
     if (state.debugGrid && state.player) {
       ctx.fillStyle = "#7ee787";
       ctx.fillText(
         `PLAYER: x=${Math.round(state.player.x)} y=${Math.round(state.player.groundY)} [${state.player.state}]`,
         18,
-        114
+        132
       );
       ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
     }
