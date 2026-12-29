@@ -91,6 +91,9 @@ const GameConfig = Object.freeze({
     OVERLAY_BG: "rgba(12, 24, 28, 0.56)",
     HITBOX_PLAYER: "rgba(126, 231, 135, 0.85)",
     HITBOX_SOLID: "rgba(240, 180, 41, 0.85)",
+    PLATFORM_DEBUG: "rgba(111, 199, 216, 0.90)",
+    RAMP_DEBUG: "rgba(245, 200, 91, 0.95)",
+    MARKER_GLOW: "rgba(245, 200, 91, 0.90)",
 
     // Player character (monsoon sluice keeper)
     PLAYER_COAT: "#e5a92a",
@@ -113,15 +116,99 @@ const GameConfig = Object.freeze({
     ACCEL: 1450,
     FRICTION: 1250,
     ANIM_SPEED: 9.5,
-    MIN_X: 24,
-    MAX_X: 936,
+    MIN_X: 26,
+    MAX_X: 934,
   }),
+
+  /**
+   * Walkable horizontal terrace platforms & bridges.
+   * Ordered bottom-to-top; every surface has safe left/right bounds so the
+   * player cannot fall off unexpectedly.
+   */
+  PLATFORMS: Object.freeze([
+    Object.freeze({ id: "main-deck", label: "Main Deck", kind: "deck", x1: 26, x2: 934, y: 422 }),
+    Object.freeze({ id: "left-t1", label: "West Terrace 1", kind: "terrace", x1: 36, x2: 348, y: 358 }),
+    Object.freeze({ id: "right-t1", label: "East Terrace 1", kind: "terrace", x1: 612, x2: 924, y: 358 }),
+    Object.freeze({ id: "left-t2", label: "West Terrace 2", kind: "terrace", x1: 36, x2: 376, y: 298 }),
+    Object.freeze({ id: "sluice-bridge", label: "Sluice Bridge", kind: "bridge", x1: 376, x2: 584, y: 298 }),
+    Object.freeze({ id: "right-t2", label: "East Terrace 2", kind: "terrace", x1: 584, x2: 924, y: 298 }),
+    Object.freeze({ id: "left-t3", label: "West Terrace 3", kind: "terrace", x1: 66, x2: 396, y: 242 }),
+    Object.freeze({ id: "right-t3", label: "East Terrace 3", kind: "terrace", x1: 564, x2: 894, y: 242 }),
+  ]),
+
+  /**
+   * Steep switchback paths connecting adjacent terrace levels.
+   * Each ramp goes from its lower endpoint (fromPlatform) to its higher
+   * endpoint (toPlatform).
+   */
+  RAMPS: Object.freeze([
+    Object.freeze({
+      id: "ramp-l0-l1",
+      label: "West Switchback A",
+      fromId: "main-deck",
+      toId: "left-t1",
+      x1: 268,
+      y1: 422,
+      x2: 146,
+      y2: 358,
+    }),
+    Object.freeze({
+      id: "ramp-l1-l2",
+      label: "West Switchback B",
+      fromId: "left-t1",
+      toId: "left-t2",
+      x1: 112,
+      y1: 358,
+      x2: 228,
+      y2: 298,
+    }),
+    Object.freeze({
+      id: "ramp-l2-l3",
+      label: "West Switchback C",
+      fromId: "left-t2",
+      toId: "left-t3",
+      x1: 264,
+      y1: 298,
+      x2: 152,
+      y2: 242,
+    }),
+    Object.freeze({
+      id: "ramp-r0-r1",
+      label: "East Switchback A",
+      fromId: "main-deck",
+      toId: "right-t1",
+      x1: 692,
+      y1: 422,
+      x2: 814,
+      y2: 358,
+    }),
+    Object.freeze({
+      id: "ramp-r1-r2",
+      label: "East Switchback B",
+      fromId: "right-t1",
+      toId: "right-t2",
+      x1: 848,
+      y1: 358,
+      x2: 732,
+      y2: 298,
+    }),
+    Object.freeze({
+      id: "ramp-r2-r3",
+      label: "East Switchback C",
+      fromId: "right-t2",
+      toId: "right-t3",
+      x1: 696,
+      y1: 298,
+      x2: 808,
+      y2: 242,
+    }),
+  ]),
 
   // Solid platform colliders (rendered as weathered wooden crates / end stops)
   COLLIDERS: Object.freeze([
     Object.freeze({ id: "left-post", kind: "boundary", x: 0, y: 374, width: 26, height: 48 }),
     Object.freeze({ id: "right-post", kind: "boundary", x: 934, y: 374, width: 26, height: 48 }),
-    Object.freeze({ id: "left-crate", kind: "crate", x: 76, y: 390, width: 40, height: 32 }),
-    Object.freeze({ id: "right-crate", kind: "crate", x: 842, y: 386, width: 44, height: 36 }),
+    Object.freeze({ id: "left-crate", kind: "crate", x: 28, y: 390, width: 38, height: 32 }),
+    Object.freeze({ id: "right-crate", kind: "crate", x: 894, y: 386, width: 40, height: 36 }),
   ]),
 });

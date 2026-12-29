@@ -18,6 +18,8 @@ class Game {
     this.input = {
       left: false,
       right: false,
+      up: false,
+      down: false,
     };
 
     this.state = this.createInitialState();
@@ -47,6 +49,8 @@ class Game {
   clearInput() {
     this.input.left = false;
     this.input.right = false;
+    this.input.up = false;
+    this.input.down = false;
   }
 
   createRainDrops(count) {
@@ -162,6 +166,12 @@ class Game {
     } else if (key === "arrowright" || key === "d") {
       event.preventDefault();
       this.input.right = true;
+    } else if (key === "arrowup" || key === "w") {
+      event.preventDefault();
+      this.input.up = true;
+    } else if (key === "arrowdown" || key === "s") {
+      event.preventDefault();
+      this.input.down = true;
     } else if (key === " " || key === "p") {
       event.preventDefault();
       this.togglePause();
@@ -179,6 +189,10 @@ class Game {
       this.input.left = false;
     } else if (key === "arrowright" || key === "d") {
       this.input.right = false;
+    } else if (key === "arrowup" || key === "w") {
+      this.input.up = false;
+    } else if (key === "arrowdown" || key === "s") {
+      this.input.down = false;
     }
   }
 

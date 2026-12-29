@@ -296,8 +296,34 @@ class Renderer {
       ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.width, box.height);
     }
 
+    // Walkable terrace platform lines
+    ctx.setLineDash([]);
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = config.COLORS.PLATFORM_DEBUG;
+    const platforms = config.PLATFORMS || [];
+    for (let i = 0; i < platforms.length; i += 1) {
+      const p = platforms[i];
+      ctx.beginPath();
+      ctx.moveTo(p.x1, p.y);
+      ctx.lineTo(p.x2, p.y);
+      ctx.stroke();
+    }
+
+    // Steep switchback ramp lines
+    ctx.strokeStyle = config.COLORS.RAMP_DEBUG;
+    const ramps = config.RAMPS || [];
+    for (let i = 0; i < ramps.length; i += 1) {
+      const r = ramps[i];
+      ctx.beginPath();
+      ctx.moveTo(r.x1, r.y1);
+      ctx.lineTo(r.x2, r.y2);
+      ctx.stroke();
+    }
+
     // Player hitbox
     if (state.player) {
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.6;
       const pb = state.player.getBounds();
       ctx.strokeStyle = config.COLORS.HITBOX_PLAYER;
       ctx.strokeRect(pb.x + 0.5, pb.y + 0.5, pb.width, pb.height);
@@ -317,12 +343,16 @@ class Renderer {
     ctx.textAlign = "left";
     ctx.fillText(`TIME: ${state.elapsedTime.toFixed(1)}s`, 18, 24);
     ctx.fillText(`FRAME: ${state.frameCount}`, 18, 42);
+    if (state.player && state.player.currentSurface) {
+      ctx.fillStyle = "#f5c85b";
+      ctx.fillText(`PATH: ${state.player.currentSurface.label}`, 18, 60);
+    }
     if (state.debugGrid && state.player) {
       ctx.fillStyle = "#7ee787";
       ctx.fillText(
-        `PLAYER: x=${Math.round(state.player.x)} vx=${Math.round(state.player.vx)} [${state.player.state}]`,
+        `PLAYER: x=${Math.round(state.player.x)} y=${Math.round(state.player.groundY)} [${state.player.state}]`,
         18,
-        60
+        78
       );
       ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
     }

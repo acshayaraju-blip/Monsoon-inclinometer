@@ -202,7 +202,217 @@ class EnvironmentRenderer {
     this.drawFeederSpills(ctx, t);
     this.drawMainChannel(ctx, t, state.ripples);
     this.drawSluiceGate(ctx, t);
+    this.drawWalkableTerraceStructures(ctx, t);
     this.drawForegroundBanks(ctx, t);
+  }
+
+  /**
+   * Draw walkable stone-and-timber terrace platforms, the upper sluice
+   * footbridge, and the steep zigzag switchback stair-ramps connecting them.
+   */
+  drawWalkableTerraceStructures(ctx, t) {
+    const { config } = this;
+    const platforms = config.PLATFORMS || [];
+    const ramps = config.RAMPS || [];
+
+    // Draw horizontal terrace ledges & central footbridge first
+    for (let i = 0; i < platforms.length; i += 1) {
+      const p = platforms[i];
+      if (p.kind === "deck") {
+        continue; // Rendered in drawForegroundPlatform()
+      }
+      if (p.kind === "bridge") {
+        this.drawSluiceBridge(ctx, p);
+      } else {
+        this.drawTerraceLedge(ctx, p);
+      }
+    }
+
+    // Draw steep switchback ramps connecting each tier
+    for (let i = 0; i < ramps.length; i += 1) {
+      this.drawSwitchbackRamp(ctx, ramps[i], t);
+    }
+  }
+
+  drawTerraceLedge(ctx, p) {
+    const { config } = this;
+    const width = p.x2 - p.x1;
+    const lipH = 10;
+
+    ctx.save();
+    // Subtle underside shadow grounding the terrace walkway on the slope
+    ctx.fillStyle = "rgba(18, 28, 20, 0.34)";
+    ctx.fillRect(p.x1, p.y + lipH - 1, width, 6);
+
+    // Timber retaining face
+    ctx.fillStyle = config.COLORS.WOOD_DARK;
+    ctx.fillRect(p.x1, p.y + 3, width, lipH - 2);
+    ctx.fillStyle = config.COLORS.WOOD_MID;
+    ctx.fillRect(p.x1 + 2, p.y + 1, width - 4, 5);
+
+    // Top walkable plank edge highlight
+    ctx.fillStyle = config.COLORS.WOOD_LIGHT;
+    ctx.fillRect(p.x1, p.y - 2, width, 4);
+
+    // Vertical support stakes & low rope posts
+    const stakeSpacing = 62;
+    for (let x = p.x1 + 12; x <= p.x2 - 12; x += stakeSpacing) {
+      ctx.fillStyle = config.COLORS.WOOD_DARK;
+      ctx.fillRect(x - 3, p.y - 12, 6, 22);
+      ctx.fillStyle = config.COLORS.WOOD_MID;
+      ctx.fillRect(x - 2, p.y - 12, 3, 18);
+    }
+
+    // Thin wet safety rope connecting stakes along the back edge
+    ctx.strokeStyle = "rgba(196, 168, 120, 0.55)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(p.x1 + 12, p.y - 10);
+    ctx.lineTo(p.x2 - 12, p.y - 10);
+    ctx.stroke();
+
+    // Small wooden plank seams
+    ctx.strokeStyle = config.COLORS.WOOD_GRAIN;
+    ctx.lineWidth = 1;
+    for (let x = p.x1 + 28; x < p.x2; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, p.y - 2);
+      ctx.lineTo(x, p.y + lipH);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  drawSluiceBridge(ctx, p) {
+    const { config } = this;
+    const width = p.x2 - p.x1;
+
+    ctx.save();
+    // Bridge shadow cast over the sluice channel
+    ctx.fillStyle = "rgba(12, 24, 28, 0.36)";
+    ctx.fillRect(p.x1, p.y + 8, width, 10);
+
+    // Structural arch/beam beneath the crossing deck
+    ctx.fillStyle = config.COLORS.WOOD_DARK;
+    ctx.fillRect(p.x1, p.y + 2, width, 10);
+    ctx.fillStyle = config.COLORS.WOOD_MID;
+    ctx.fillRect(p.x1, p.y, width, 6);
+    ctx.fillStyle = config.COLORS.WOOD_LIGHT;
+    ctx.fillRect(p.x1, p.y - 2, width, 3);
+
+    // Side safety rope handrail across the sluice
+    const postCount = 5;
+    for (let i = 0; i < postCount; i += 1) {
+      const px = p.x1 + (i / (postCount - 1)) * width;
+      ctx.fillStyle = config.COLORS.WOOD_DARK;
+      ctx.fillRect(px - 3, p.y - 22, 6, 26);
+      ctx.fillStyle = config.COLORS.WOOD_MID;
+      ctx.fillRect(px - 2, p.y - 22, 3, 22);
+    }
+
+    ctx.strokeStyle = "rgba(212, 184, 134, 0.72)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(p.x1, p.y - 18);
+    ctx.quadraticCurveTo((p.x1 + p.x2) / 2, p.y - 13, p.x2, p.y - 18);
+    ctx.stroke();
+
+    // Vertical slats/spindles along top beam
+    ctx.strokeStyle = config.COLORS.WOOD_GRAIN;
+    ctx.lineWidth = 1.2;
+    for (let x = p.x1 + 16; x < p.x2; x += 16) {
+      ctx.beginPath();
+      ctx.moveTo(x, p.y - 2);
+      ctx.lineTo(x, p.y + 11);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  drawSwitchbackRamp(ctx, ramp, t) {
+    const { config } = this;
+    const dx = ramp.x2 - ramp.x1;
+    const dy = ramp.y2 - ramp.y1;
+    const stepCount = 9;
+
+    ctx.save();
+
+    // Soft cast shadow under sloped ramp stringer
+    ctx.strokeStyle = "rgba(15, 22, 18, 0.38)";
+    ctx.lineWidth = 14;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(ramp.x1, ramp.y1 + 5);
+    ctx.lineTo(ramp.x2, ramp.y2 + 5);
+    ctx.stroke();
+
+    // Main sloped wooden stringer beam
+    ctx.strokeStyle = config.COLORS.WOOD_DARK;
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(ramp.x1, ramp.y1 + 2);
+    ctx.lineTo(ramp.x2, ramp.y2 + 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = config.COLORS.WOOD_MID;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(ramp.x1, ramp.y1);
+    ctx.lineTo(ramp.x2, ramp.y2);
+    ctx.stroke();
+
+    // Stepped stone-and-timber tread slats for clear switchback readability
+    for (let i = 0; i <= stepCount; i += 1) {
+      const f = i / stepCount;
+      const sx = ramp.x1 + dx * f;
+      const sy = ramp.y1 + dy * f;
+
+      ctx.fillStyle = i % 2 === 0 ? config.COLORS.WOOD_LIGHT : "#a07a52";
+      ctx.fillRect(sx - 8, sy - 3, 16, 4);
+      ctx.fillStyle = config.COLORS.WOOD_DARK;
+      ctx.fillRect(sx - 8, sy + 1, 16, 2);
+    }
+
+    // Rustic diagonal rope handrail posts
+    ctx.fillStyle = config.COLORS.WOOD_DARK;
+    ctx.fillRect(ramp.x1 - 3, ramp.y1 - 24, 6, 26);
+    ctx.fillRect(ramp.x2 - 3, ramp.y2 - 24, 6, 26);
+    ctx.strokeStyle = "rgba(212, 184, 134, 0.72)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(ramp.x1, ramp.y1 - 20);
+    ctx.lineTo(ramp.x2, ramp.y2 - 20);
+    ctx.stroke();
+
+    // Subtle pulsing amber chevron marker at bottom entry & top exit
+    const pulse = 0.55 + 0.35 * Math.sin(t * 3.8 + ramp.x1 * 0.05);
+    ctx.save();
+    ctx.strokeStyle = config.COLORS.MARKER_GLOW;
+    ctx.globalAlpha = pulse;
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Up chevron near bottom entry
+    const upY = ramp.y1 - 12 - Math.sin(t * 3.8) * 2;
+    ctx.beginPath();
+    ctx.moveTo(ramp.x1 - 5, upY + 3);
+    ctx.lineTo(ramp.x1, upY - 2);
+    ctx.lineTo(ramp.x1 + 5, upY + 3);
+    ctx.stroke();
+
+    // Down chevron near top entry
+    const dnY = ramp.y2 - 12 + Math.sin(t * 3.8) * 2;
+    ctx.beginPath();
+    ctx.moveTo(ramp.x2 - 5, dnY - 3);
+    ctx.lineTo(ramp.x2, dnY + 2);
+    ctx.lineTo(ramp.x2 + 5, dnY - 3);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
   }
 
   /**
