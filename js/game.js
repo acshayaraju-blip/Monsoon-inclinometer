@@ -15,11 +15,18 @@ class Game {
     this.fpsAccumTime = 0;
     this.fpsAccumFrames = 0;
 
+    this.input = {
+      left: false,
+      right: false,
+    };
+
     this.state = this.createInitialState();
 
     this.boundLoop = this.loop.bind(this);
     this.boundResize = () => this.renderer.resize();
     this.boundKeyDown = this.handleKeyDown.bind(this);
+    this.boundKeyUp = this.handleKeyUp.bind(this);
+    this.boundBlur = () => this.clearInput();
   }
 
   createInitialState() {
@@ -29,10 +36,17 @@ class Game {
       frameCount: 0,
       debugGrid: false,
       inclinometerAngle: 0,
+      player: new Player(this.config),
+      colliders: this.config.COLLIDERS,
       rainDrops: this.createRainDrops(this.config.WORLD.RAIN_DROP_COUNT),
       clouds: this.createClouds(this.config.WORLD.CLOUD_COUNT),
       ripples: this.createRipples(this.config.WORLD.RIPPLE_COUNT),
     };
+  }
+
+  clearInput() {
+    this.input.left = false;
+    this.input.right = false;
   }
 
   createRainDrops(count) {
@@ -101,6 +115,8 @@ class Game {
 
     window.addEventListener("resize", this.boundResize);
     window.addEventListener("keydown", this.boundKeyDown);
+    window.addEventListener("keyup", this.boundKeyUp);
+    window.addEventListener("blur", this.boundBlur);
     this.syncStatusUI();
 
     this.lastTimestamp = performance.now();
@@ -115,15 +131,21 @@ class Game {
 
     window.removeEventListener("resize", this.boundResize);
     window.removeEventListener("keydown", this.boundKeyDown);
+    window.removeEventListener("keyup", this.boundKeyUp);
+    window.removeEventListener("blur", this.boundBlur);
   }
 
   togglePause() {
     this.state.status = this.state.status === "running" ? "paused" : "running";
+    if (this.state.status === "paused") {
+      this.clearInput();
+    }
     this.syncStatusUI();
   }
 
   reset() {
     const keepGrid = this.state.debugGrid;
+    this.clearInput();
     this.state = this.createInitialState();
     this.state.debugGrid = keepGrid;
     this.fpsAccumTime = 0;
@@ -134,13 +156,29 @@ class Game {
   handleKeyDown(event) {
     const key = event.key.toLowerCase();
 
-    if (key === " " || key === "p") {
+    if (key === "arrowleft" || key === "a") {
+      event.preventDefault();
+      this.input.left = true;
+    } else if (key === "arrowright" || key === "d") {
+      event.preventDefault();
+      this.input.right = true;
+    } else if (key === " " || key === "p") {
       event.preventDefault();
       this.togglePause();
     } else if (key === "r") {
       this.reset();
-    } else if (key === "d") {
+    } else if (key === "g") {
       this.state.debugGrid = !this.state.debugGrid;
+    }
+  }
+
+  handleKeyUp(event) {
+    const key = event.key.toLowerCase();
+
+    if (key === "arrowleft" || key === "a") {
+      this.input.left = false;
+    } else if (key === "arrowright" || key === "d") {
+      this.input.right = false;
     }
   }
 
@@ -190,7 +228,7 @@ class Game {
 
   /**
    * Advance game simulation by dt seconds.
-   * Future phases will plug physics, player input, and hazards in here.
+   * Future phases will plug hazards, sluice control, and scoring in here.
    */
   update(dt) {
     this.state.elapsedTime += dt;
@@ -199,6 +237,7 @@ class Game {
     // Gentle placeholder oscillation to confirm the loop and transform pipeline
     this.state.inclinometerAngle = Math.sin(this.state.elapsedTime * 1.1) * 0.42;
 
+    this.state.player.update(dt, this.input, this.state.colliders);
     this.updateClouds(dt);
     this.updateRipples(dt);
     this.updateRain(dt);

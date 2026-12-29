@@ -66,6 +66,19 @@ class Renderer {
     // Inclinometer instrument mounted on the sluice platform center
     this.drawInclinometerPlaceholder(state.inclinometerAngle);
 
+    // Solid wooden crates & boundary stops sitting on the deck
+    this.drawColliders(state.colliders);
+
+    // Player character walking on the wooden platform
+    if (state.player) {
+      state.player.draw(ctx);
+    }
+
+    // Optional debug AABB hitboxes when grid overlay is active
+    if (state.debugGrid) {
+      this.drawHitboxes(state);
+    }
+
     // Minimal canvas HUD
     this.drawCanvasHUD(state);
 
@@ -223,6 +236,77 @@ class Renderer {
     ctx.restore();
   }
 
+  drawColliders(colliders) {
+    if (!colliders || !colliders.length) {
+      return;
+    }
+
+    const { ctx, config } = this;
+    ctx.save();
+
+    for (let i = 0; i < colliders.length; i += 1) {
+      const box = colliders[i];
+      if (box.kind !== "crate") {
+        continue;
+      }
+
+      // Grounded shadow
+      ctx.fillStyle = "rgba(10, 18, 20, 0.36)";
+      ctx.fillRect(box.x + 2, box.y + box.height - 2, box.width - 2, 5);
+
+      // Crate body
+      ctx.fillStyle = config.COLORS.WOOD_DARK;
+      ctx.fillRect(box.x, box.y, box.width, box.height);
+      ctx.fillStyle = config.COLORS.WOOD_MID;
+      ctx.fillRect(box.x + 3, box.y + 3, box.width - 6, box.height - 6);
+
+      // Diagonal wooden brace slat
+      ctx.strokeStyle = config.COLORS.WOOD_LIGHT;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(box.x + 4, box.y + box.height - 4);
+      ctx.lineTo(box.x + box.width - 4, box.y + 4);
+      ctx.stroke();
+
+      // Top lid bevel highlight
+      ctx.fillStyle = config.COLORS.WOOD_LIGHT;
+      ctx.fillRect(box.x, box.y, box.width, 4);
+
+      // Corner iron rivets
+      ctx.fillStyle = config.COLORS.IRON;
+      ctx.fillRect(box.x + 2, box.y + 2, 3, 3);
+      ctx.fillRect(box.x + box.width - 5, box.y + 2, 3, 3);
+      ctx.fillRect(box.x + 2, box.y + box.height - 5, 3, 3);
+      ctx.fillRect(box.x + box.width - 5, box.y + box.height - 5, 3, 3);
+    }
+
+    ctx.restore();
+  }
+
+  drawHitboxes(state) {
+    const { ctx, config } = this;
+    ctx.save();
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 3]);
+
+    // Solid obstacle hitboxes
+    ctx.strokeStyle = config.COLORS.HITBOX_SOLID;
+    for (let i = 0; i < state.colliders.length; i += 1) {
+      const box = state.colliders[i];
+      ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.width, box.height);
+    }
+
+    // Player hitbox
+    if (state.player) {
+      const pb = state.player.getBounds();
+      ctx.strokeStyle = config.COLORS.HITBOX_PLAYER;
+      ctx.strokeRect(pb.x + 0.5, pb.y + 0.5, pb.width, pb.height);
+    }
+
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
   drawCanvasHUD(state) {
     const { ctx, config } = this;
     ctx.save();
@@ -233,6 +317,15 @@ class Renderer {
     ctx.textAlign = "left";
     ctx.fillText(`TIME: ${state.elapsedTime.toFixed(1)}s`, 18, 24);
     ctx.fillText(`FRAME: ${state.frameCount}`, 18, 42);
+    if (state.debugGrid && state.player) {
+      ctx.fillStyle = "#7ee787";
+      ctx.fillText(
+        `PLAYER: x=${Math.round(state.player.x)} vx=${Math.round(state.player.vx)} [${state.player.state}]`,
+        18,
+        60
+      );
+      ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
+    }
 
     ctx.textAlign = "right";
     ctx.fillText(

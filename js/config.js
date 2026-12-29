@@ -89,5 +89,39 @@ const GameConfig = Object.freeze({
     TEXT_MUTED: "#bfd4d4",
     GRID: "rgba(210, 238, 240, 0.14)",
     OVERLAY_BG: "rgba(12, 24, 28, 0.56)",
+    HITBOX_PLAYER: "rgba(126, 231, 135, 0.85)",
+    HITBOX_SOLID: "rgba(240, 180, 41, 0.85)",
+
+    // Player character (monsoon sluice keeper)
+    PLAYER_COAT: "#e5a92a",
+    PLAYER_COAT_LIGHT: "#f5c85b",
+    PLAYER_COAT_DARK: "#b37c16",
+    PLAYER_HAT: "#c49c5d",
+    PLAYER_HAT_LIGHT: "#dec089",
+    PLAYER_HAT_DARK: "#8e6c38",
+    PLAYER_SKIN: "#c99672",
+    PLAYER_PANTS: "#2b3b42",
+    PLAYER_BOOTS: "#1d262b",
+    PLAYER_SATCHEL: "#6b4328",
   }),
+
+  PLAYER: Object.freeze({
+    SPAWN_X: 330,
+    WIDTH: 34,
+    HEIGHT: 68,
+    MAX_SPEED: 250,
+    ACCEL: 1450,
+    FRICTION: 1250,
+    ANIM_SPEED: 9.5,
+    MIN_X: 24,
+    MAX_X: 936,
+  }),
+
+  // Solid platform colliders (rendered as weathered wooden crates / end stops)
+  COLLIDERS: Object.freeze([
+    Object.freeze({ id: "left-post", kind: "boundary", x: 0, y: 374, width: 26, height: 48 }),
+    Object.freeze({ id: "right-post", kind: "boundary", x: 934, y: 374, width: 26, height: 48 }),
+    Object.freeze({ id: "left-crate", kind: "crate", x: 76, y: 390, width: 40, height: 32 }),
+    Object.freeze({ id: "right-crate", kind: "crate", x: 842, y: 386, width: 44, height: 36 }),
+  ]),
 });
