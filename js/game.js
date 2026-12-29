@@ -27,6 +27,7 @@ class Game {
       bobRight: false,
     };
 
+    this.levelIndex = 0;
     this.state = this.createInitialState();
 
     this.boundLoop = this.loop.bind(this);
@@ -41,7 +42,10 @@ class Game {
   }
 
   createInitialState() {
-    const level = typeof GameLevels !== "undefined" ? GameLevels[0] : null;
+    const level =
+      typeof GameLevels !== "undefined"
+        ? GameLevels[this.levelIndex % GameLevels.length]
+        : null;
     const conveyorCfg = level
       ? {
           ...this.config,
@@ -215,6 +219,14 @@ class Game {
     this.syncStatusUI();
   }
 
+  nextLevel() {
+    if (typeof GameLevels === "undefined" || GameLevels.length < 2) {
+      return;
+    }
+    this.levelIndex = (this.levelIndex + 1) % GameLevels.length;
+    this.reset();
+  }
+
   reset() {
     const keepGrid = this.state.debugGrid;
     this.clearInput();
@@ -280,6 +292,8 @@ class Game {
       this.togglePause();
     } else if (key === "r") {
       this.reset();
+    } else if (key === "n") {
+      this.nextLevel();
     } else if (key === "g") {
       this.state.debugGrid = !this.state.debugGrid;
     }

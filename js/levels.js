@@ -29,4 +29,32 @@ const GameLevels = Object.freeze([
       Object.freeze({ id: "conveyor-load", label: "Step 3: Move a load onto the Lower Conveyor" }),
     ]),
   }),
+  Object.freeze({
+    id: 2,
+    name: "Split Ridge",
+    subtitle: "Split Lanes & Dual Targets",
+    conveyorSpeed: 88,          // brisker dual-lane belt speed (px/s)
+    water: Object.freeze({
+      baseLevel: 0.30,          // livelier monsoon water
+      baseRiseRate: 0.026,      // faster buildup
+      balancedDrain: 0.05,      // rewards steady balancing
+      surgeAmplitude: 0.16,     // stronger surges
+      runoffInterval: 11.0,     // more frequent runoff jets
+      runoffWarnSec: 2.0,
+      runoffActiveSec: 2.6,
+    }),
+    loads: Object.freeze([
+      Object.freeze({ kind: "drum", platformId: "left-t3", x: 220 }),
+      Object.freeze({ kind: "crate", platformId: "right-t3", x: 740 }),
+      Object.freeze({ kind: "sack", platformId: "sluice-bridge", x: 480 }),
+      Object.freeze({ kind: "crate", platformId: "left-t2", x: 160 }),
+      Object.freeze({ kind: "drum", platformId: "right-t2", x: 800 }),
+    ]),
+    challenges: Object.freeze([
+      Object.freeze({ id: "balance-5s", label: "Hold sluice BALANCED for 5s steady" }),
+      Object.freeze({ id: "reverse-belt", label: "Activate F 3× to flip split conveyors" }),
+      Object.freeze({ id: "west-target", label: "Deliver a load to West Target Zone" }),
+      Object.freeze({ id: "east-target", label: "Deliver a load to East Target Zone" }),
+    ]),
+  }),
 ]);

@@ -244,6 +244,9 @@ class CollisionSystem {
     if (inclinometer && inclinometer.balanceStreak >= 3.0) {
       this.completeChallenge("balance-3s");
     }
+    if (inclinometer && inclinometer.balanceStreak >= 5.0) {
+      this.completeChallenge("balance-5s");
+    }
 
     if (conveyorSystem && conveyorSystem.reverseCount >= 1) {
       this.completeChallenge("reverse-belt");
@@ -255,6 +258,20 @@ class CollisionSystem {
       );
       if (onBelt) {
         this.completeChallenge("conveyor-load");
+      }
+
+      const inWestTarget = loadManager.loads.some(
+        (l) => l.mode === "platform" && l.surfaceId === "left-t1" && l.x <= 185
+      );
+      if (inWestTarget) {
+        this.completeChallenge("west-target");
+      }
+
+      const inEastTarget = loadManager.loads.some(
+        (l) => l.mode === "platform" && l.surfaceId === "right-t1" && l.x >= 775
+      );
+      if (inEastTarget) {
+        this.completeChallenge("east-target");
       }
     }
   }
@@ -279,7 +296,7 @@ class CollisionSystem {
       ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       ctx.textAlign = "center";
 
-      if (active.id === "balance-3s") {
+      if (active.id === "balance-3s" || active.id === "balance-5s") {
         // Ring + hint arrow above the inclinometer dial
         ctx.beginPath();
         ctx.arc(480, 356, 52 + pulse * 5, 0, Math.PI * 2);
@@ -299,6 +316,20 @@ class CollisionSystem {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillText("▼ LOWER CONVEYOR TARGET ▼", 480, 333 - pulse * 3);
+      } else if (active.id === "west-target") {
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.roundRect(46, 330, 140, 32, 6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillText("▼ WEST TARGET ▼", 116, 323 - pulse * 3);
+      } else if (active.id === "east-target") {
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.roundRect(774, 330, 140, 32, 6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillText("▼ EAST TARGET ▼", 844, 323 - pulse * 3);
       }
       ctx.restore();
     }
