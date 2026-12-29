@@ -202,6 +202,20 @@ const GameConfig = Object.freeze({
     ]),
   }),
 
+  WATER: Object.freeze({
+    MIN_Y: 400,              // highest flood crest (slightly above Main Deck 422!)
+    MAX_Y: 518,              // lowest calm basin level
+    BASE_LEVEL: 0.28,        // starting normalized water height (0..1)
+    OVERFLOW_LEVEL: 0.72,    // triggers Main Deck overflow hazard
+    BASE_RISE_RATE: 0.032,   // baseline monsoon runoff buildup per second
+    BALANCED_DRAIN: 0.045,   // extra drainage when inclinometer is BALANCED
+    SURGE_AMPLITUDE: 0.22,   // natural storm wave oscillation
+    SURGE_PERIOD_SEC: 18.0,
+    RUNOFF_INTERVAL: 9.5,    // seconds between terrace runoff jet surges
+    RUNOFF_WARN_SEC: 2.0,    // telegraph warning duration before jet erupts
+    RUNOFF_ACTIVE_SEC: 2.8,  // active rushing hazard duration
+  }),
+
   /**
    * Steep switchback paths connecting adjacent terrace levels.
    * Each ramp goes from its lower endpoint (fromPlatform) to its higher

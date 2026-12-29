@@ -86,6 +86,12 @@ class Renderer {
       state.player.draw(ctx);
     }
 
+    // Rising monsoon water, overflow surge, and terrace runoff jet hazards
+    if (state.waterSystem) {
+      state.waterSystem.draw(ctx);
+      state.waterSystem.drawGauge(ctx);
+    }
+
     // Optional debug AABB hitboxes when grid overlay is active
     if (state.debugGrid) {
       this.drawHitboxes(state);
@@ -384,12 +390,20 @@ class Renderer {
         114
       );
     }
+    if (state.waterSystem) {
+      ctx.fillStyle = state.waterSystem.getStatusColor();
+      ctx.fillText(
+        `RUNOFF: ${state.waterSystem.status} (${state.waterSystem.hazardHits} hits)`,
+        18,
+        132
+      );
+    }
     if (state.debugGrid && state.player) {
       ctx.fillStyle = "#7ee787";
       ctx.fillText(
         `PLAYER: x=${Math.round(state.player.x)} y=${Math.round(state.player.groundY)} [${state.player.state}]`,
         18,
-        132
+        150
       );
       ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
     }
