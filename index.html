@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monsoon Inclinometer — Phase 1</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <div class="title-group">
+        <h1>Monsoon Inclinometer</h1>
+        <span class="phase-badge">Phase 1 · Setup</span>
+      </div>
+      <div class="hud-inline">
+        <span id="status-indicator" class="status-pill status-running">RUNNING</span>
+        <span id="fps-display" class="meta-stat">FPS: --</span>
+      </div>
+    </header>
+
+    <div class="canvas-frame">
+      <canvas id="game-canvas" width="960" height="540" aria-label="Monsoon Inclinometer 2D Game Canvas">
+        Your browser does not support the HTML5 Canvas element.
+      </canvas>
+    </div>
+
+    <footer class="game-footer">
+      <span><kbd>Space</kbd> / <kbd>P</kbd> Pause</span>
+      <span><kbd>R</kbd> Reset</span>
+      <span><kbd>D</kbd> Toggle Debug Grid</span>
+    </footer>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
