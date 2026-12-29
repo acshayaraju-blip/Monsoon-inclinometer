@@ -13,6 +13,7 @@ class Renderer {
     this.scale = 1;
     this.dpr = 1;
 
+    this.environment = new EnvironmentRenderer(config);
     this.resize();
   }
 
@@ -47,13 +48,25 @@ class Renderer {
     );
 
     this.clear();
-    this.drawBackground();
+
+    // Rich hillside paddy sluice backdrop & water channels
+    this.environment.drawBackgroundLayers(ctx, state);
+
+    // Optional debug alignment grid
     if (state.debugGrid) {
       this.drawDebugGrid();
     }
-    this.drawTerrain();
+
+    // Rain falling in front of terraces and sluice gate
     this.drawRain(state.rainDrops);
+
+    // Foreground weathered wooden platform & edge ferns
+    this.environment.drawForegroundPlatform(ctx, state);
+
+    // Inclinometer instrument mounted on the sluice platform center
     this.drawInclinometerPlaceholder(state.inclinometerAngle);
+
+    // Minimal canvas HUD
     this.drawCanvasHUD(state);
 
     if (state.status === "paused") {
@@ -65,17 +78,6 @@ class Renderer {
 
   clear() {
     this.ctx.clearRect(0, 0, this.logicalWidth, this.logicalHeight);
-  }
-
-  drawBackground() {
-    const { ctx, logicalWidth: w, logicalHeight: h, config } = this;
-    const gradient = ctx.createLinearGradient(0, 0, 0, h);
-    gradient.addColorStop(0, config.COLORS.SKY_TOP);
-    gradient.addColorStop(0.6, config.COLORS.SKY_MID);
-    gradient.addColorStop(1, config.COLORS.SKY_BOTTOM);
-
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, w, h);
   }
 
   drawDebugGrid() {
@@ -99,7 +101,7 @@ class Renderer {
     ctx.stroke();
 
     // Center crosshair
-    ctx.strokeStyle = "rgba(91, 192, 222, 0.25)";
+    ctx.strokeStyle = "rgba(111, 199, 216, 0.35)";
     ctx.beginPath();
     ctx.moveTo(w / 2 + 0.5, 0);
     ctx.lineTo(w / 2 + 0.5, h);
@@ -107,51 +109,6 @@ class Renderer {
     ctx.lineTo(w, h / 2 + 0.5);
     ctx.stroke();
     ctx.restore();
-  }
-
-  drawTerrain() {
-    const { ctx, logicalWidth: w, logicalHeight: h, config } = this;
-    const horizonY = config.WORLD.HORIZON_Y;
-
-    // Distant ridge
-    ctx.fillStyle = config.COLORS.RIDGE_FAR;
-    ctx.beginPath();
-    ctx.moveTo(0, horizonY);
-    ctx.lineTo(140, horizonY - 48);
-    ctx.lineTo(290, horizonY - 14);
-    ctx.lineTo(480, horizonY - 76);
-    ctx.lineTo(660, horizonY - 26);
-    ctx.lineTo(830, horizonY - 60);
-    ctx.lineTo(w, horizonY - 18);
-    ctx.lineTo(w, h);
-    ctx.lineTo(0, h);
-    ctx.closePath();
-    ctx.fill();
-
-    // Near slope / ground base
-    ctx.fillStyle = config.COLORS.RIDGE_NEAR;
-    ctx.beginPath();
-    ctx.moveTo(0, horizonY + 26);
-    ctx.lineTo(240, horizonY + 6);
-    ctx.lineTo(520, horizonY + 34);
-    ctx.lineTo(760, horizonY + 12);
-    ctx.lineTo(w, horizonY + 38);
-    ctx.lineTo(w, h);
-    ctx.lineTo(0, h);
-    ctx.closePath();
-    ctx.fill();
-
-    // Ground platform
-    ctx.fillStyle = config.COLORS.GROUND;
-    ctx.fillRect(0, config.WORLD.GROUND_Y, w, h - config.WORLD.GROUND_Y);
-
-    // Subtle ground highlight rule
-    ctx.strokeStyle = "rgba(148, 210, 224, 0.22)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, config.WORLD.GROUND_Y + 0.5);
-    ctx.lineTo(w, config.WORLD.GROUND_Y + 0.5);
-    ctx.stroke();
   }
 
   drawRain(rainDrops) {
@@ -164,7 +121,7 @@ class Renderer {
     for (let i = 0; i < rainDrops.length; i += 1) {
       const drop = rainDrops[i];
       ctx.moveTo(drop.x, drop.y);
-      ctx.lineTo(drop.x + drop.vx * 0.028, drop.y + drop.length);
+      ctx.lineTo(drop.x + drop.vx * 0.026, drop.y + drop.length);
     }
 
     ctx.stroke();
@@ -172,26 +129,36 @@ class Renderer {
   }
 
   /**
-   * Placeholder central entity for Phase 1 to verify pivot transforms,
-   * rotation rendering, and continuous frame updates.
+   * Compact inclinometer mounted on a wooden pedestal at the center of the
+   * platform so the hillside paddy sluice remains clearly visible.
    */
   drawInclinometerPlaceholder(angleRad) {
     const { ctx, logicalWidth: w, config } = this;
     const cx = w / 2;
-    const cy = 248;
-    const radius = 84;
+    const deckY = config.WORLD.PLATFORM_Y;
+    const cy = deckY - 62;
+    const radius = 48;
 
     ctx.save();
+
+    // Timber mounting stand anchored to the wooden deck
+    ctx.fillStyle = config.COLORS.WOOD_DARK;
+    ctx.fillRect(cx - 10, cy + radius - 6, 20, deckY - (cy + radius - 6) + 2);
+    ctx.fillStyle = config.COLORS.WOOD_MID;
+    ctx.fillRect(cx - 7, cy + radius - 6, 8, deckY - (cy + radius - 6) + 2);
+    ctx.fillStyle = config.COLORS.IRON;
+    ctx.fillRect(cx - 18, deckY - 5, 36, 6);
+
     ctx.translate(cx, cy);
 
     // Outer instrument housing
-    ctx.fillStyle = config.COLORS.INSTRUMENT_BODY;
+    ctx.fillStyle = "rgba(18, 34, 42, 0.90)";
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = config.COLORS.INSTRUMENT_RING;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.6;
     ctx.stroke();
 
     // Degree tick marks (-60 to +60 degrees)
@@ -199,10 +166,10 @@ class Renderer {
     for (let deg = -60; deg <= 60; deg += 15) {
       const rad = (deg * Math.PI) / 180;
       const isMajor = deg % 30 === 0;
-      const inner = isMajor ? radius - 18 : radius - 12;
-      const outer = radius - 6;
+      const inner = isMajor ? radius - 11 : radius - 7;
+      const outer = radius - 3;
 
-      ctx.lineWidth = isMajor ? 2.5 : 1.5;
+      ctx.lineWidth = isMajor ? 2 : 1.2;
       ctx.beginPath();
       ctx.moveTo(Math.sin(rad) * inner, Math.cos(rad) * inner);
       ctx.lineTo(Math.sin(rad) * outer, Math.cos(rad) * outer);
@@ -210,12 +177,12 @@ class Renderer {
     }
 
     // Horizon reference line inside dial
-    ctx.strokeStyle = "rgba(148, 210, 224, 0.25)";
+    ctx.strokeStyle = "rgba(186, 224, 232, 0.25)";
     ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
+    ctx.setLineDash([3, 3]);
     ctx.beginPath();
-    ctx.moveTo(-radius + 16, 0);
-    ctx.lineTo(radius - 16, 0);
+    ctx.moveTo(-radius + 10, 0);
+    ctx.lineTo(radius - 10, 0);
     ctx.stroke();
     ctx.setLineDash([]);
 
@@ -223,35 +190,35 @@ class Renderer {
     ctx.save();
     ctx.rotate(angleRad);
     ctx.strokeStyle = config.COLORS.NEEDLE;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(0, -16);
-    ctx.lineTo(0, radius - 22);
+    ctx.moveTo(0, -10);
+    ctx.lineTo(0, radius - 13);
     ctx.stroke();
 
     ctx.fillStyle = config.COLORS.NEEDLE;
     ctx.beginPath();
-    ctx.arc(0, radius - 22, 5, 0, Math.PI * 2);
+    ctx.arc(0, radius - 13, 3.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
     // Center pivot cap
     ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
     ctx.beginPath();
-    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
     // Readout label
     const degValue = ((angleRad * 180) / Math.PI).toFixed(1);
     ctx.fillStyle = config.COLORS.TEXT_MUTED;
-    ctx.font = '500 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     ctx.textAlign = "center";
-    ctx.fillText("TILT", 0, -34);
+    ctx.fillText("TILT", 0, -24);
 
     ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
-    ctx.font = '600 18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-    ctx.fillText(`${degValue}°`, 0, -14);
+    ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.fillText(`${degValue}°`, 0, -10);
 
     ctx.restore();
   }
@@ -259,17 +226,19 @@ class Renderer {
   drawCanvasHUD(state) {
     const { ctx, config } = this;
     ctx.save();
-    ctx.font = '500 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-    ctx.fillStyle = config.COLORS.TEXT_MUTED;
+    ctx.shadowColor = "rgba(8, 18, 22, 0.7)";
+    ctx.shadowBlur = 4;
+    ctx.font = '500 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
     ctx.textAlign = "left";
-    ctx.fillText(`TIME: ${state.elapsedTime.toFixed(1)}s`, 20, 28);
-    ctx.fillText(`FRAME: ${state.frameCount}`, 20, 48);
+    ctx.fillText(`TIME: ${state.elapsedTime.toFixed(1)}s`, 18, 24);
+    ctx.fillText(`FRAME: ${state.frameCount}`, 18, 42);
 
     ctx.textAlign = "right";
     ctx.fillText(
       `${this.logicalWidth}×${this.logicalHeight} @ ${this.dpr.toFixed(1)}x`,
-      this.logicalWidth - 20,
-      28
+      this.logicalWidth - 18,
+      24
     );
     ctx.restore();
   }

@@ -27,28 +27,71 @@ class Game {
       status: "running", // "running" | "paused"
       elapsedTime: 0,
       frameCount: 0,
-      debugGrid: true,
+      debugGrid: false,
       inclinometerAngle: 0,
       rainDrops: this.createRainDrops(this.config.WORLD.RAIN_DROP_COUNT),
+      clouds: this.createClouds(this.config.WORLD.CLOUD_COUNT),
+      ripples: this.createRipples(this.config.WORLD.RIPPLE_COUNT),
     };
   }
 
   createRainDrops(count) {
     const w = this.config.CANVAS.LOGICAL_WIDTH;
-    const h = this.config.WORLD.GROUND_Y;
+    const h = this.config.WORLD.PLATFORM_Y;
     const drops = [];
 
     for (let i = 0; i < count; i += 1) {
       drops.push({
-        x: Math.random() * w,
+        x: Math.random() * (w + 140),
         y: Math.random() * h,
-        vx: -85 - Math.random() * 45,
-        vy: 360 + Math.random() * 190,
-        length: 10 + Math.random() * 12,
+        vx: -90 - Math.random() * 48,
+        vy: 380 + Math.random() * 210,
+        length: 10 + Math.random() * 14,
       });
     }
 
     return drops;
+  }
+
+  createClouds(count) {
+    const w = this.config.CANVAS.LOGICAL_WIDTH;
+    const clouds = [];
+
+    for (let i = 0; i < count; i += 1) {
+      clouds.push({
+        x: (i / count) * (w + 260) - 120,
+        y: 34 + Math.random() * 78,
+        width: 120 + Math.random() * 110,
+        height: 36 + Math.random() * 26,
+        speed: 6 + Math.random() * 10,
+      });
+    }
+
+    return clouds;
+  }
+
+  createRipples(count) {
+    const ripples = [];
+    for (let i = 0; i < count; i += 1) {
+      ripples.push(this.spawnRipple(Math.random() * 1.4));
+    }
+    return ripples;
+  }
+
+  spawnRipple(initialAge = 0) {
+    const w = this.config.CANVAS.LOGICAL_WIDTH;
+    const y = 300 + Math.random() * 210;
+    const frac = (y - this.config.WORLD.CHANNEL_TOP_Y) /
+      (this.config.WORLD.CHANNEL_BOTTOM_Y - this.config.WORLD.CHANNEL_TOP_Y);
+    const halfWidth = 34 + Math.max(0, frac) * 155;
+
+    return {
+      x: w / 2 + (Math.random() * 2 - 1) * halfWidth * 0.8,
+      y,
+      radius: 3 + initialAge * 10,
+      age: initialAge,
+      maxAge: 1.0 + Math.random() * 0.7,
+    };
   }
 
   start() {
@@ -156,12 +199,42 @@ class Game {
     // Gentle placeholder oscillation to confirm the loop and transform pipeline
     this.state.inclinometerAngle = Math.sin(this.state.elapsedTime * 1.1) * 0.42;
 
+    this.updateClouds(dt);
+    this.updateRipples(dt);
     this.updateRain(dt);
+  }
+
+  updateClouds(dt) {
+    const w = this.config.CANVAS.LOGICAL_WIDTH;
+    const clouds = this.state.clouds;
+
+    for (let i = 0; i < clouds.length; i += 1) {
+      const c = clouds[i];
+      c.x += c.speed * dt;
+      if (c.x - c.width * 0.6 > w + 40) {
+        c.x = -c.width * 0.7;
+      }
+    }
+  }
+
+  updateRipples(dt) {
+    const ripples = this.state.ripples;
+
+    for (let i = 0; i < ripples.length; i += 1) {
+      const rp = ripples[i];
+      rp.age += dt;
+      rp.radius += dt * 16;
+      rp.y += dt * 12;
+
+      if (rp.age >= rp.maxAge || rp.y > this.config.WORLD.CHANNEL_BOTTOM_Y) {
+        ripples[i] = this.spawnRipple(0);
+      }
+    }
   }
 
   updateRain(dt) {
     const w = this.config.CANVAS.LOGICAL_WIDTH;
-    const groundY = this.config.WORLD.GROUND_Y;
+    const maxY = this.config.WORLD.PLATFORM_Y + 24;
     const drops = this.state.rainDrops;
 
     for (let i = 0; i < drops.length; i += 1) {
@@ -169,11 +242,11 @@ class Game {
       drop.x += drop.vx * dt;
       drop.y += drop.vy * dt;
 
-      if (drop.y > groundY) {
+      if (drop.y > maxY) {
         drop.y = -drop.length - Math.random() * 40;
-        drop.x = Math.random() * (w + 120);
-      } else if (drop.x < -20) {
-        drop.x = w + 10;
+        drop.x = Math.random() * (w + 150);
+      } else if (drop.x < -30) {
+        drop.x = w + 15;
       }
     }
   }

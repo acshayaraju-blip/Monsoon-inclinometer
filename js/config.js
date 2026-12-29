@@ -16,26 +16,78 @@ const GameConfig = Object.freeze({
   }),
 
   WORLD: Object.freeze({
-    HORIZON_Y: 380,
-    GROUND_Y: 430,
-    RAIN_DROP_COUNT: 90,
+    HORIZON_Y: 220,
+    PLATFORM_Y: 422,
+    CHANNEL_TOP_X: 480,
+    CHANNEL_TOP_Y: 238,
+    CHANNEL_BOTTOM_Y: 540,
+    RAIN_DROP_COUNT: 110,
+    CLOUD_COUNT: 7,
+    RIPPLE_COUNT: 18,
   }),
 
   COLORS: Object.freeze({
-    SKY_TOP: "#0d1f2b",
-    SKY_MID: "#163242",
-    SKY_BOTTOM: "#1f4252",
-    RIDGE_FAR: "#132936",
-    RIDGE_NEAR: "#0f202a",
-    GROUND: "#0a151c",
-    GRID: "rgba(148, 210, 224, 0.09)",
-    RAIN: "rgba(165, 225, 240, 0.32)",
-    INSTRUMENT_BODY: "#142630",
-    INSTRUMENT_RING: "#5bc0de",
-    INSTRUMENT_TICK: "rgba(230, 241, 245, 0.55)",
+    // Monsoon overcast sky
+    SKY_TOP: "#263f4c",
+    SKY_MID: "#496d78",
+    SKY_HORIZON: "#90b0b2",
+    SKY_GLOW: "rgba(218, 233, 224, 0.30)",
+
+    // Clouds & mist
+    CLOUD_LIGHT: "rgba(215, 228, 227, 0.24)",
+    CLOUD_DARK: "rgba(44, 67, 78, 0.28)",
+    MIST: "rgba(186, 212, 210, 0.26)",
+    MIST_SOFT: "rgba(196, 218, 214, 0.14)",
+
+    // Layered mountains
+    MOUNTAIN_FAR: "#53747b",
+    MOUNTAIN_MID: "#3c5f5d",
+    MOUNTAIN_NEAR: "#2d5345",
+    TREE_SILHOUETTE: "#214033",
+
+    // Rice terraces & bunds
+    TERRACE_GRASS_TOP: "#5d9646",
+    TERRACE_GRASS_MID: "#498037",
+    TERRACE_GRASS_DEEP: "#33632b",
+    TERRACE_WATER_LIGHT: "rgba(132, 178, 174, 0.42)",
+    TERRACE_WATER_DARK: "rgba(46, 86, 78, 0.46)",
+    BUND_TOP: "#5a6b37",
+    BUND_SIDE: "#4d3c2b",
+    BUND_SHADOW: "#35281c",
+    STALK_BRIGHT: "#7db94d",
+    STALK_MID: "#5c993c",
+    STALK_DARK: "#3f742b",
+
+    // Water channel & sluice
+    BANK_STONE: "#5c6460",
+    BANK_STONE_DARK: "#3a423e",
+    WATER_DEEP: "#1f5663",
+    WATER_MID: "#2e7884",
+    WATER_LIGHT: "#63a9b0",
+    FOAM: "rgba(225, 244, 245, 0.72)",
+    RIPPLE: "rgba(210, 238, 240, 0.42)",
+
+    // Timber sluice & wooden platform
+    WOOD_LIGHT: "#8c6543",
+    WOOD_MID: "#6c4b30",
+    WOOD_DARK: "#49321f",
+    WOOD_WET: "#332215",
+    WOOD_GRAIN: "rgba(38, 24, 14, 0.35)",
+    IRON: "#2e363a",
+
+    // Foliage & rain
+    FERN_LIGHT: "#4c8a3d",
+    FERN_DARK: "#254d25",
+    RAIN: "rgba(205, 232, 236, 0.34)",
+
+    // Instrument & UI
+    INSTRUMENT_BODY: "#172a32",
+    INSTRUMENT_RING: "#6fc7d8",
+    INSTRUMENT_TICK: "rgba(230, 241, 245, 0.62)",
     NEEDLE: "#f0b429",
-    TEXT_PRIMARY: "#e6f1f5",
-    TEXT_MUTED: "#8aa7b5",
-    OVERLAY_BG: "rgba(9, 17, 23, 0.58)",
+    TEXT_PRIMARY: "#eef6f5",
+    TEXT_MUTED: "#bfd4d4",
+    GRID: "rgba(210, 238, 240, 0.14)",
+    OVERLAY_BG: "rgba(12, 24, 28, 0.56)",
   }),
 });
