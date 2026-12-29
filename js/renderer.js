@@ -63,8 +63,10 @@ class Renderer {
     // Foreground weathered wooden platform & edge ferns
     this.environment.drawForegroundPlatform(ctx, state);
 
-    // Inclinometer instrument mounted on the sluice platform center
-    this.drawInclinometerPlaceholder(state.inclinometerAngle);
+    // Interactive rotating terrace sluice inclinometer & balance beam
+    if (state.inclinometer) {
+      state.inclinometer.draw(ctx);
+    }
 
     // Solid wooden crates & boundary stops sitting on the deck
     this.drawColliders(state.colliders);
@@ -347,12 +349,21 @@ class Renderer {
       ctx.fillStyle = "#f5c85b";
       ctx.fillText(`PATH: ${state.player.currentSurface.label}`, 18, 60);
     }
+    if (state.inclinometer) {
+      const deg = state.inclinometer.getAngleDegrees();
+      ctx.fillStyle = state.inclinometer.getStatusColor();
+      ctx.fillText(
+        `SLUICE: ${deg >= 0 ? "+" : ""}${deg.toFixed(1)}° [${state.inclinometer.status}]`,
+        18,
+        78
+      );
+    }
     if (state.debugGrid && state.player) {
       ctx.fillStyle = "#7ee787";
       ctx.fillText(
         `PLAYER: x=${Math.round(state.player.x)} y=${Math.round(state.player.groundY)} [${state.player.state}]`,
         18,
-        78
+        96
       );
       ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
     }

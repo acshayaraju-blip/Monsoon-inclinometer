@@ -120,6 +120,20 @@ const GameConfig = Object.freeze({
     MAX_X: 934,
   }),
 
+  INCLINOMETER: Object.freeze({
+    PIVOT_X: 480,
+    PIVOT_Y: 356,
+    DIAL_RADIUS: 42,
+    ARM_LENGTH: 82,
+    MAX_ANGLE_DEG: 38,
+    SAFE_DEG: 6,
+    WARNING_DEG: 22,
+    INPUT_TORQUE: 2.35,      // rad/s^2 from Q/E keys
+    PLAYER_WEIGHT_TORQUE: 0.42, // subtle torque from player offset on deck/bridge
+    RESTORING_K: 1.55,       // gentle restoring spring toward level
+    DAMPING: 2.8,            // angular velocity damping
+  }),
+
   /**
    * Walkable horizontal terrace platforms & bridges.
    * Ordered bottom-to-top; every surface has safe left/right bounds so the

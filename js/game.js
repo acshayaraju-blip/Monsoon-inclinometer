@@ -20,6 +20,8 @@ class Game {
       right: false,
       up: false,
       down: false,
+      tiltLeft: false,
+      tiltRight: false,
     };
 
     this.state = this.createInitialState();
@@ -37,7 +39,7 @@ class Game {
       elapsedTime: 0,
       frameCount: 0,
       debugGrid: false,
-      inclinometerAngle: 0,
+      inclinometer: new Inclinometer(this.config),
       player: new Player(this.config),
       colliders: this.config.COLLIDERS,
       rainDrops: this.createRainDrops(this.config.WORLD.RAIN_DROP_COUNT),
@@ -51,6 +53,8 @@ class Game {
     this.input.right = false;
     this.input.up = false;
     this.input.down = false;
+    this.input.tiltLeft = false;
+    this.input.tiltRight = false;
   }
 
   createRainDrops(count) {
@@ -172,6 +176,12 @@ class Game {
     } else if (key === "arrowdown" || key === "s") {
       event.preventDefault();
       this.input.down = true;
+    } else if (key === "q") {
+      event.preventDefault();
+      this.input.tiltLeft = true;
+    } else if (key === "e") {
+      event.preventDefault();
+      this.input.tiltRight = true;
     } else if (key === " " || key === "p") {
       event.preventDefault();
       this.togglePause();
@@ -193,6 +203,10 @@ class Game {
       this.input.up = false;
     } else if (key === "arrowdown" || key === "s") {
       this.input.down = false;
+    } else if (key === "q") {
+      this.input.tiltLeft = false;
+    } else if (key === "e") {
+      this.input.tiltRight = false;
     }
   }
 
@@ -248,10 +262,8 @@ class Game {
     this.state.elapsedTime += dt;
     this.state.frameCount += 1;
 
-    // Gentle placeholder oscillation to confirm the loop and transform pipeline
-    this.state.inclinometerAngle = Math.sin(this.state.elapsedTime * 1.1) * 0.42;
-
     this.state.player.update(dt, this.input, this.state.colliders);
+    this.state.inclinometer.update(dt, this.input, this.state.player);
     this.updateClouds(dt);
     this.updateRipples(dt);
     this.updateRain(dt);
