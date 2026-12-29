@@ -134,6 +134,18 @@ const GameConfig = Object.freeze({
     DAMPING: 2.8,            // angular velocity damping
   }),
 
+  PLUMB_BOB: Object.freeze({
+    MIN_OFFSET: 0.34,        // closest to pivot (as fraction of ARM_LENGTH)
+    MAX_OFFSET: 0.96,        // furthest out on beam
+    DEFAULT_OFFSET: 0.65,
+    SLIDE_SPEED: 0.75,       // fraction of arm per second (keyboard)
+    TORQUE_FACTOR: 1.95,     // rotational torque from (right - left) lever arm difference
+    CHAIN_LENGTH: 28,
+    PENDULUM_G: 18.0,        // restoring gravity stiffness for hanging bob swing
+    PENDULUM_DAMPING: 3.4,
+    GRAB_RADIUS: 22,         // pointer hit radius for dragging a bob
+  }),
+
   /**
    * Walkable horizontal terrace platforms & bridges.
    * Ordered bottom-to-top; every surface has safe left/right bounds so the

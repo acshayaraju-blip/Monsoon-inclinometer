@@ -22,6 +22,8 @@ class Game {
       down: false,
       tiltLeft: false,
       tiltRight: false,
+      bobLeft: false,
+      bobRight: false,
     };
 
     this.state = this.createInitialState();
@@ -31,6 +33,9 @@ class Game {
     this.boundKeyDown = this.handleKeyDown.bind(this);
     this.boundKeyUp = this.handleKeyUp.bind(this);
     this.boundBlur = () => this.clearInput();
+    this.boundPointerDown = this.handlePointerDown.bind(this);
+    this.boundPointerMove = this.handlePointerMove.bind(this);
+    this.boundPointerUp = this.handlePointerUp.bind(this);
   }
 
   createInitialState() {
@@ -55,6 +60,11 @@ class Game {
     this.input.down = false;
     this.input.tiltLeft = false;
     this.input.tiltRight = false;
+    this.input.bobLeft = false;
+    this.input.bobRight = false;
+    if (this.state && this.state.inclinometer) {
+      this.state.inclinometer.draggingBobIndex = -1;
+    }
   }
 
   createRainDrops(count) {
@@ -125,6 +135,10 @@ class Game {
     window.addEventListener("keydown", this.boundKeyDown);
     window.addEventListener("keyup", this.boundKeyUp);
     window.addEventListener("blur", this.boundBlur);
+    const canvas = this.renderer.canvas;
+    canvas.addEventListener("pointerdown", this.boundPointerDown);
+    window.addEventListener("pointermove", this.boundPointerMove);
+    window.addEventListener("pointerup", this.boundPointerUp);
     this.syncStatusUI();
 
     this.lastTimestamp = performance.now();
@@ -141,6 +155,10 @@ class Game {
     window.removeEventListener("keydown", this.boundKeyDown);
     window.removeEventListener("keyup", this.boundKeyUp);
     window.removeEventListener("blur", this.boundBlur);
+    const canvas = this.renderer.canvas;
+    canvas.removeEventListener("pointerdown", this.boundPointerDown);
+    window.removeEventListener("pointermove", this.boundPointerMove);
+    window.removeEventListener("pointerup", this.boundPointerUp);
   }
 
   togglePause() {
@@ -182,6 +200,16 @@ class Game {
     } else if (key === "e") {
       event.preventDefault();
       this.input.tiltRight = true;
+    } else if (key === "1") {
+      this.state.inclinometer.selectBob(0);
+    } else if (key === "2") {
+      this.state.inclinometer.selectBob(1);
+    } else if (key === "j") {
+      event.preventDefault();
+      this.input.bobLeft = true;
+    } else if (key === "l") {
+      event.preventDefault();
+      this.input.bobRight = true;
     } else if (key === " " || key === "p") {
       event.preventDefault();
       this.togglePause();
@@ -207,6 +235,49 @@ class Game {
       this.input.tiltLeft = false;
     } else if (key === "e") {
       this.input.tiltRight = false;
+    } else if (key === "j") {
+      this.input.bobLeft = false;
+    } else if (key === "l") {
+      this.input.bobRight = false;
+    }
+  }
+
+  toLogicalCoords(event) {
+    const rect = this.renderer.canvas.getBoundingClientRect();
+    const scaleX = this.config.CANVAS.LOGICAL_WIDTH / Math.max(1, rect.width);
+    const scaleY = this.config.CANVAS.LOGICAL_HEIGHT / Math.max(1, rect.height);
+    return {
+      x: (event.clientX - rect.left) * scaleX,
+      y: (event.clientY - rect.top) * scaleY,
+    };
+  }
+
+  handlePointerDown(event) {
+    const { x, y } = this.toLogicalCoords(event);
+    const hitIndex = this.state.inclinometer.hitTestBob(x, y);
+    if (hitIndex !== -1) {
+      this.state.inclinometer.selectBob(hitIndex);
+      this.state.inclinometer.draggingBobIndex = hitIndex;
+      this.state.inclinometer.setBobPositionFromWorld(hitIndex, x, y);
+      this.renderer.canvas.style.cursor = "grabbing";
+    }
+  }
+
+  handlePointerMove(event) {
+    const inc = this.state.inclinometer;
+    const { x, y } = this.toLogicalCoords(event);
+    if (inc.draggingBobIndex !== -1) {
+      inc.setBobPositionFromWorld(inc.draggingBobIndex, x, y);
+      return;
+    }
+    const hover = inc.hitTestBob(x, y);
+    this.renderer.canvas.style.cursor = hover !== -1 ? "grab" : "default";
+  }
+
+  handlePointerUp() {
+    if (this.state.inclinometer.draggingBobIndex !== -1) {
+      this.state.inclinometer.draggingBobIndex = -1;
+      this.renderer.canvas.style.cursor = "default";
     }
   }
 
