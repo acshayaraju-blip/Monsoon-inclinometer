@@ -390,12 +390,21 @@ class Renderer {
         114
       );
     }
+    if (state.inclinometer) {
+      const inc = state.inclinometer;
+      ctx.fillStyle = inc.reverseFlashTimer > 0 ? "#f5c85b" : "#6fc7d8";
+      ctx.fillText(
+        `ACT: ${inc.activationCount} (rev in ${inc.getActivationsUntilReverse()})`,
+        18,
+        132
+      );
+    }
     if (state.waterSystem) {
       ctx.fillStyle = state.waterSystem.getStatusColor();
       ctx.fillText(
         `RUNOFF: ${state.waterSystem.status} (${state.waterSystem.hazardHits} hits)`,
         18,
-        132
+        150
       );
     }
     if (state.debugGrid && state.player) {
@@ -403,7 +412,7 @@ class Renderer {
       ctx.fillText(
         `PLAYER: x=${Math.round(state.player.x)} y=${Math.round(state.player.groundY)} [${state.player.state}]`,
         18,
-        150
+        168
       );
       ctx.fillStyle = config.COLORS.TEXT_PRIMARY;
     }

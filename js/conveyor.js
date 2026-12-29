@@ -15,10 +15,22 @@ class ConveyorSystem {
     this.direction = this.cfg.DEFAULT_DIRECTION; // 1 = FWD, -1 = REV, 0 = STOP
     this.scrollOffset = 0;
     this.rollerAngle = 0;
+    this.flashTimer = 0;
+    this.reverseCount = 0;
   }
 
   setDirection(dir) {
     this.direction = Math.max(-1, Math.min(1, Math.sign(dir)));
+  }
+
+  /**
+   * Reverse belt direction (FWD <-> REV; if stopped, starts in REV).
+   * Triggers a brief visual highlight pulse along the belts.
+   */
+  reverseDirection() {
+    this.direction = this.direction === 0 ? -1 : -this.direction;
+    this.flashTimer = 0.65;
+    this.reverseCount += 1;
   }
 
   cycleDirection() {
@@ -63,6 +75,9 @@ class ConveyorSystem {
   }
 
   update(dt) {
+    if (this.flashTimer > 0) {
+      this.flashTimer = Math.max(0, this.flashTimer - dt);
+    }
     const speed = this.direction * this.cfg.BELT_SPEED;
     this.scrollOffset = (this.scrollOffset + speed * dt) % 24;
     this.rollerAngle += (speed * dt) / 7;
@@ -89,7 +104,16 @@ class ConveyorSystem {
     ctx.roundRect(belt.x1 + 2, y + 4, w - 4, h + 2, r);
     ctx.fill();
 
-    // Steel side frame rail
+    // Steel side frame rail (pulses bright when reversed by inclinometer)
+    if (this.flashTimer > 0) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(245, 200, 91, ${(this.flashTimer / 0.65) * 0.9})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(belt.x1 - 4, y - 3, w + 8, h + 6, r + 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = "#2b363b";
     ctx.beginPath();
     ctx.roundRect(belt.x1 - 2, y - 1, w + 4, h + 2, r);

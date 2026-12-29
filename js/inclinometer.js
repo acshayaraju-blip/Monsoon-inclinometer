@@ -53,6 +53,35 @@ class Inclinometer {
     this.balanceStreak = 0;
     this.bestStreak = 0;
     this.tipsCount = 0;
+
+    // Phase 11: Activation counter (every 3rd activation reverses adjacent conveyor belts)
+    this.activationCount = 0;
+    this.reverseFlashTimer = 0;
+    this.pulseRingTimer = 0;
+  }
+
+  /**
+   * Register an inclinometer activation. On every 3rd activation, reverse the
+   * direction of adjacent conveyor belts. Returns true if a reversal occurred.
+   */
+  registerActivation(conveyorSystem = null) {
+    this.activationCount += 1;
+    this.pulseRingTimer = 0.4;
+
+    if (this.activationCount % 3 === 0) {
+      this.reverseFlashTimer = 0.9;
+      if (conveyorSystem && typeof conveyorSystem.reverseDirection === "function") {
+        conveyorSystem.reverseDirection();
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  getActivationsUntilReverse() {
+    const mod = this.activationCount % 3;
+    return mod === 0 ? 3 : 3 - mod;
   }
 
   resetLoad() {
@@ -182,6 +211,13 @@ class Inclinometer {
    * and pendulum swing animations.
    */
   update(dt, input, player) {
+    if (this.reverseFlashTimer > 0) {
+      this.reverseFlashTimer = Math.max(0, this.reverseFlashTimer - dt);
+    }
+    if (this.pulseRingTimer > 0) {
+      this.pulseRingTimer = Math.max(0, this.pulseRingTimer - dt);
+    }
+
     // 1. Keyboard sliding for the currently selected plumb bob (J = left, L = right)
     const slideInput = (input.bobRight ? 1 : 0) - (input.bobLeft ? 1 : 0);
     if (slideInput !== 0 && this.draggingBobIndex === -1) {
@@ -553,6 +589,51 @@ class Inclinometer {
     ctx.beginPath();
     ctx.arc(indicatorX, by + barH / 2, 4, 0, Math.PI * 2);
     ctx.fill();
+
+    // 5. Phase 11: Expanding pulse ring on activation / reversal
+    if (this.pulseRingTimer > 0 || this.reverseFlashTimer > 0) {
+      const isRev = this.reverseFlashTimer > 0;
+      const frac = isRev ? 1 - this.reverseFlashTimer / 0.9 : 1 - this.pulseRingTimer / 0.4;
+      ctx.strokeStyle = isRev
+        ? `rgba(245, 200, 91, ${(1 - frac) * 0.9})`
+        : `rgba(111, 199, 216, ${(1 - frac) * 0.65})`;
+      ctx.lineWidth = isRev ? 3.2 : 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + frac * (isRev ? 38 : 20), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 6. Compact 3-pip Activation Counter mounted beneath the dial
+    const pipY = cy + r + 13;
+    const pipCount = 3;
+    const pipGap = 14;
+    const activePips = this.activationCount === 0 ? 0 : (this.activationCount % 3 === 0 ? 3 : this.activationCount % 3);
+
+    ctx.fillStyle = "rgba(12, 24, 28, 0.80)";
+    ctx.beginPath();
+    ctx.roundRect(cx - 28, pipY - 8, 56, 16, 8);
+    ctx.fill();
+
+    for (let i = 0; i < pipCount; i += 1) {
+      const px = cx + (i - 1) * pipGap;
+      const lit = i < activePips;
+      ctx.fillStyle = lit
+        ? (activePips === 3 ? "#f5c85b" : "#6fc7d8")
+        : "rgba(140, 168, 174, 0.28)";
+      ctx.beginPath();
+      ctx.arc(px, pipY, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (this.reverseFlashTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, this.reverseFlashTimer / 0.45);
+      ctx.fillStyle = "#f5c85b";
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.textAlign = "center";
+      ctx.fillText("⇄ BELTS REVERSED!", cx, by - 8);
+      ctx.restore();
+    }
 
     ctx.restore();
   }

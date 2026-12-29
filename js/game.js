@@ -205,10 +205,21 @@ class Game {
       this.input.down = true;
     } else if (key === "q") {
       event.preventDefault();
+      if (!event.repeat && this.state.status === "running") {
+        this.state.inclinometer.registerActivation(this.state.conveyorSystem);
+      }
       this.input.tiltLeft = true;
     } else if (key === "e") {
       event.preventDefault();
+      if (!event.repeat && this.state.status === "running") {
+        this.state.inclinometer.registerActivation(this.state.conveyorSystem);
+      }
       this.input.tiltRight = true;
+    } else if (key === "f") {
+      event.preventDefault();
+      if (!event.repeat && this.state.status === "running") {
+        this.state.inclinometer.registerActivation(this.state.conveyorSystem);
+      }
     } else if (key === "shift") {
       this.input.fineTilt = true;
     } else if (key === "1") {
@@ -310,6 +321,9 @@ class Game {
 
   handlePointerUp() {
     const inc = this.state.inclinometer;
+    if (inc.draggingBeam && this.state.status === "running") {
+      inc.registerActivation(this.state.conveyorSystem);
+    }
     if (inc.draggingBobIndex !== -1 || inc.draggingBeam) {
       inc.draggingBobIndex = -1;
       inc.draggingBeam = false;
