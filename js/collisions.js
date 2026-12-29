@@ -268,9 +268,10 @@ class CollisionSystem {
     const total = this.challenges.length;
 
     ctx.save();
+    const prefix = this.levelTitle ? `${this.levelTitle} · ` : "";
     const label = active
-      ? `GOAL ${doneCount}/${total}: ${active.label}`
-      : `ALL ${total}/${total} CHALLENGES COMPLETE!`;
+      ? `${prefix}${doneCount}/${total} — ${active.label}`
+      : `${prefix}COMPLETE! (${total}/${total}) — Press R to replay`;
 
     ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     const textW = ctx.measureText(label).width;

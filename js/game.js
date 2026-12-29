@@ -41,16 +41,52 @@ class Game {
   }
 
   createInitialState() {
+    const level = typeof GameLevels !== "undefined" ? GameLevels[0] : null;
+    const conveyorCfg = level
+      ? {
+          ...this.config,
+          CONVEYORS: { ...this.config.CONVEYORS, BELT_SPEED: level.conveyorSpeed },
+        }
+      : this.config;
+    const waterCfg = level
+      ? {
+          ...this.config,
+          WATER: {
+            ...this.config.WATER,
+            BASE_LEVEL: level.water.baseLevel,
+            BASE_RISE_RATE: level.water.baseRiseRate,
+            BALANCED_DRAIN: level.water.balancedDrain,
+            SURGE_AMPLITUDE: level.water.surgeAmplitude,
+            RUNOFF_INTERVAL: level.water.runoffInterval,
+            RUNOFF_WARN_SEC: level.water.runoffWarnSec,
+            RUNOFF_ACTIVE_SEC: level.water.runoffActiveSec,
+          },
+        }
+      : this.config;
+    const loadCfg = level
+      ? {
+          ...this.config,
+          TERRACE_LOADS: { ...this.config.TERRACE_LOADS, INITIAL: level.loads },
+        }
+      : this.config;
+
+    const collisions = new CollisionSystem(this.config);
+    if (level && level.challenges) {
+      collisions.challenges = level.challenges.map((c) => ({ ...c, done: false }));
+      collisions.levelTitle = `LV${level.id}: ${level.name}`;
+    }
+
     return {
       status: "running", // "running" | "paused"
       elapsedTime: 0,
       frameCount: 0,
       debugGrid: false,
-      conveyorSystem: new ConveyorSystem(this.config),
+      currentLevel: level,
+      conveyorSystem: new ConveyorSystem(conveyorCfg),
       inclinometer: new Inclinometer(this.config),
-      loadManager: new LoadManager(this.config),
-      waterSystem: new WaterSystem(this.config),
-      collisions: new CollisionSystem(this.config),
+      loadManager: new LoadManager(loadCfg),
+      waterSystem: new WaterSystem(waterCfg),
+      collisions,
       player: new Player(this.config),
       colliders: this.config.COLLIDERS,
       rainDrops: this.createRainDrops(this.config.WORLD.RAIN_DROP_COUNT),
