@@ -8,6 +8,9 @@ const GameLevels = Object.freeze([
     id: 1,
     name: "Calm Valley",
     subtitle: "Guided Beginner Stage",
+    timeLimit: 0,               // untimed beginner stage
+    maxTips: 5,
+    autoReverseInterval: 0,     // manual / 3rd-activation reversal only
     conveyorSpeed: 52,          // gentle beginner belt speed (px/s)
     water: Object.freeze({
       baseLevel: 0.18,          // calm low water
@@ -32,16 +35,19 @@ const GameLevels = Object.freeze([
   Object.freeze({
     id: 2,
     name: "Split Ridge",
-    subtitle: "Split Lanes & Dual Targets",
-    conveyorSpeed: 88,          // brisker dual-lane belt speed (px/s)
+    subtitle: "Tighter Timing & Faster Flow",
+    timeLimit: 75,              // Phase 16: tighter 75s timer
+    maxTips: 3,                 // stricter tip limit
+    autoReverseInterval: 10.0,  // periodic conveyor direction reversals
+    conveyorSpeed: 112,         // faster dual-lane belt speed (px/s)
     water: Object.freeze({
-      baseLevel: 0.30,          // livelier monsoon water
-      baseRiseRate: 0.026,      // faster buildup
-      balancedDrain: 0.05,      // rewards steady balancing
-      surgeAmplitude: 0.16,     // stronger surges
-      runoffInterval: 11.0,     // more frequent runoff jets
-      runoffWarnSec: 2.0,
-      runoffActiveSec: 2.6,
+      baseLevel: 0.34,          // livelier monsoon water
+      baseRiseRate: 0.036,      // faster buildup
+      balancedDrain: 0.048,     // rewards steady balancing
+      surgeAmplitude: 0.22,     // stronger surges
+      runoffInterval: 7.5,      // more frequent runoff jets
+      runoffWarnSec: 1.6,
+      runoffActiveSec: 2.8,
     }),
     loads: Object.freeze([
       Object.freeze({ kind: "drum", platformId: "left-t3", x: 220 }),

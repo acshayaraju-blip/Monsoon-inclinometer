@@ -5,6 +5,8 @@ class Game {
   constructor(canvas, config, ui = {}) {
     this.config = config;
     this.renderer = new Renderer(canvas, config);
+    this.audio = typeof SoundFX !== "undefined" ? new SoundFX() : null;
+    this.onEnd = ui.onEnd || null;
     this.ui = {
       statusEl: ui.statusEl || null,
       fpsEl: ui.fpsEl || null,
@@ -239,6 +241,14 @@ class Game {
 
   handleKeyDown(event) {
     const key = event.key.toLowerCase();
+    if (this.audio) {
+      this.audio.unlock();
+    }
+
+    if (key === "m" && this.audio) {
+      this.audio.toggleMute();
+      return;
+    }
 
     if (key === "arrowleft" || key === "a") {
       event.preventDefault();
@@ -256,18 +266,42 @@ class Game {
       event.preventDefault();
       if (!event.repeat && this.state.status === "running") {
         this.state.inclinometer.registerActivation(this.state.conveyorSystem);
+      if (this.audio) {
+        this.audio.unlock();
+        if (this.state.inclinometer.activationCount % 3 === 0) {
+          this.audio.playReverse();
+        } else {
+          this.audio.playActivate();
+        }
+      }
       }
       this.input.tiltLeft = true;
     } else if (key === "e") {
       event.preventDefault();
       if (!event.repeat && this.state.status === "running") {
         this.state.inclinometer.registerActivation(this.state.conveyorSystem);
+      if (this.audio) {
+        this.audio.unlock();
+        if (this.state.inclinometer.activationCount % 3 === 0) {
+          this.audio.playReverse();
+        } else {
+          this.audio.playActivate();
+        }
+      }
       }
       this.input.tiltRight = true;
     } else if (key === "f") {
       event.preventDefault();
       if (!event.repeat && this.state.status === "running") {
         this.state.inclinometer.registerActivation(this.state.conveyorSystem);
+      if (this.audio) {
+        this.audio.unlock();
+        if (this.state.inclinometer.activationCount % 3 === 0) {
+          this.audio.playReverse();
+        } else {
+          this.audio.playActivate();
+        }
+      }
       }
     } else if (key === "shift") {
       this.input.fineTilt = true;
@@ -301,6 +335,14 @@ class Game {
 
   handleKeyUp(event) {
     const key = event.key.toLowerCase();
+    if (this.audio) {
+      this.audio.unlock();
+    }
+
+    if (key === "m" && this.audio) {
+      this.audio.toggleMute();
+      return;
+    }
 
     if (key === "arrowleft" || key === "a") {
       this.input.left = false;
@@ -444,15 +486,70 @@ class Game {
     this.state.elapsedTime += dt;
     this.state.frameCount += 1;
 
+    // Phase 16: Level 2 periodic conveyor direction reversals
+    const lv = this.state.currentLevel;
+    if (lv && lv.autoReverseInterval > 0) {
+      this.state.autoReverseTimer = (this.state.autoReverseTimer || lv.autoReverseInterval) - dt;
+      if (this.state.autoReverseTimer <= 0) {
+        this.state.autoReverseTimer = lv.autoReverseInterval;
+        this.state.conveyorSystem.reverseDirection();
+        if (this.audio) {
+          this.audio.playReverse();
+        }
+      }
+    }
+
     this.state.conveyorSystem.update(dt);
     this.state.player.update(dt, this.input, this.state.colliders);
     this.state.inclinometer.update(dt, this.input, this.state.player);
     this.state.loadManager.update(dt, this.state.inclinometer.angle, this.state.player, this.state.conveyorSystem);
+    const prevDone = this.state.collisions.getCompletedCount();
     this.state.collisions.update(dt, this.state);
+    if (this.state.collisions.getCompletedCount() > prevDone && this.audio) {
+      this.audio.playCheckpoint();
+    }
+    const prevHits = this.state.waterSystem.hazardHits;
     this.state.waterSystem.update(dt, this.state.inclinometer, this.state.player);
+    if (this.state.waterSystem.hazardHits > prevHits && this.audio) {
+      this.audio.playHit();
+    }
     this.updateClouds(dt);
     this.updateRipples(dt);
     this.updateRain(dt);
+
+    // Phase 18: Win / Lose conditions
+    const allDone =
+      this.state.collisions.getCompletedCount() >= this.state.collisions.challenges.length;
+    const totalTips = this.state.inclinometer.tipsCount + this.state.loadManager.droppedCount;
+    const maxTips = lv && lv.maxTips ? lv.maxTips : 5;
+    const timedOut = lv && lv.timeLimit > 0 && this.state.elapsedTime >= lv.timeLimit;
+    const floodFailed = this.state.waterSystem.level >= 0.99;
+
+    if (allDone) {
+      this.state.status = "victory";
+      this.state.endReason = `All ${this.state.collisions.challenges.length} objectives completed!`;
+      if (this.audio) {
+        this.audio.playVictory();
+      }
+      if (this.onEnd) {
+        this.onEnd("victory", this.state);
+      }
+      this.syncStatusUI();
+    } else if (totalTips >= maxTips || floodFailed || timedOut) {
+      this.state.status = "gameover";
+      this.state.endReason = timedOut
+        ? "Time ran out before objectives finished."
+        : floodFailed
+          ? "Monsoon water overflowed the sluice!"
+          : `Too many loads tipped (${totalTips}/${maxTips}).`;
+      if (this.audio) {
+        this.audio.playFail();
+      }
+      if (this.onEnd) {
+        this.onEnd("gameover", this.state);
+      }
+      this.syncStatusUI();
+    }
   }
 
   updateClouds(dt) {
